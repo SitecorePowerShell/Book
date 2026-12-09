@@ -1,97 +1,153 @@
-# API Keys
+# Remoting Clients
 
 {% hint style="info" %}
-Introduced in SPE 9.0.
+Introduced in SPE 9.0. This page replaces **API Keys**, which were described for an earlier 9.0 design. The `Remoting API Key` template and the `Settings/Remoting/API Keys` folder do not exist in the released module.
 {% endhint %}
 
-Remoting API Keys provide per-consumer credentials that bind a shared secret to a [restriction profile](restriction-profiles.md). Each key can have its own profile, user impersonation, and rate limits — replacing the single shared secret approach with granular, auditable access control.
+A Remoting Client is a credential for one remote consumer: a reporting job, a CI pipeline, or an MCP server. Each client says who the caller runs as, which [Remoting Policy](restriction-profiles.md) limits what it can do, and how many requests it may make. Give every consumer its own client so you can throttle, expire or revoke it without touching anyone else.
+
+SPE ships two kinds of client:
+
+| Client | The caller authenticates with |
+| :--- | :--- |
+| **Shared Secret Client** | A JWT that the SPE remoting module signs with a shared secret (HMAC). The token carries the client's **Access Key Id** so SPE can find the item. |
+| **OAuth Client** | A bearer token issued by an identity provider, such as Sitecore Identity Server, Auth0, Entra ID or Keycloak. |
 
 {% hint style="warning" %}
-**Prefer API Keys over the legacy shared secret.** API Keys provide per-consumer profiles, rate limiting, and audit trails. See [Remoting Authentication](../remoting.md#authentication) for an overview.
+**A client without a Remoting Policy can't run anything.** The caller authenticates, then every request returns 403. Requests that don't match any Remoting Client (username and password, or the config-level shared secret without an Access Key Id) bypass policies entirely and run unrestricted. See [Remoting Policies](restriction-profiles.md).
 {% endhint %}
 
-## Overview
+## Where clients live
 
-API Keys are managed as Sitecore content items at:
-
-```
-/sitecore/system/Modules/PowerShell/Settings/Remoting/API Keys/
+```text
+/sitecore/system/Modules/PowerShell/Settings/Access/Remoting Clients/
 ```
 
-Each key uses the `Remoting API Key` template and supports nested folders for organization.
+Right-click the `Remoting Clients` folder and choose **Insert > Shared Secret Client** or **Insert > OAuth Client**. Right-click an existing client and choose **Edit Remoting Client** to change it.
 
-## API Key Fields
+![Insert options on the Remoting Clients folder: Shared Secret Client and OAuth Client](../.gitbook/assets/security-remoting-access-insert-options.png)
 
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `SharedSecret` | Single-Line Text | Authentication credential. Compared using constant-time comparison to prevent timing attacks. |
-| `Enabled` | Checkbox | Activate or deactivate this key. |
-| `Profile` | Single-Line Text | [Restriction profile](restriction-profiles.md) to apply for sessions using this key. |
-| `ImpersonateUser` | Single-Line Text | Sitecore user to impersonate (e.g., `sitecore\mcp`). |
-| `RequestLimit` | Integer | Maximum requests allowed within the throttle window. |
-| `ThrottleWindow` | Integer | Throttle window duration in seconds. |
+{% hint style="info" %}
+`Settings/Access` is protected by the **ItemSave** [session elevation](session-elevation.md) gate. Content Editor hides the client fields and asks you to elevate before you can create, view or save a client.
+{% endhint %}
 
-## Setup
+## Fields every client has
 
-1. Navigate to `/sitecore/system/Modules/PowerShell/Settings/Remoting/API Keys/`
-2. Create a new item using the `Remoting API Key` template
-3. Set a unique shared secret
-4. Select a restriction profile
-5. Optionally configure user impersonation and throttling
-6. Use the shared secret in client `New-ScriptSession` calls
+| Field | Description |
+| :--- | :--- |
+| **Enabled** | Unchecked: requests using this client are rejected with 401. Use it to revoke access without deleting the item. |
+| **Expires** | Optional. After this date and time, requests using this client are rejected with 401. Leave empty for no expiry. |
+| **Impersonated User** | Required. The Sitecore user that scripts run as, for example `sitecore\spe-reporting`. The user's item security applies, so a script can only read and change what this user can. A client without one returns 403. |
+| **Remoting Policy** | Required. The [Remoting Policy](restriction-profiles.md) that limits the caller. |
+| **Request Limit** | Optional. The number of requests allowed in one throttle window. |
+| **Throttle Window** | Optional. The window length in seconds. Throttling is on only when both **Request Limit** and **Throttle Window** are set. |
+| **Throttle Action** | `Block` (default) rejects requests over the limit with 429. `Bypass` lets them through and logs that the limit was exceeded. |
 
-## Authentication Flow
+{% hint style="info" %}
+For the **Impersonated User**, create a dedicated user with only the item access the consumer needs. Avoid `sitecore\admin`. Sitecore item security on this user is the way to keep a remote caller out of parts of the content tree.
+{% endhint %}
 
-When a remoting request arrives:
+## Shared Secret Client
 
-1. The shared secret is matched against API Key items first
-2. If a match is found, the key's profile and impersonation settings are applied
-3. If no API Key matches, authentication falls back to legacy JWT/bearer authentication
-4. The profile from the API Key overrides any service-level default
+![A Shared Secret Client named Reporting-Dashboard, with its Access Key Id, Impersonated User and Remoting Policy](../.gitbook/assets/security-remoting-shared-secret-client.png)
 
-## Client Usage
+| Field | Description |
+| :--- | :--- |
+| **Access Key Id** | Required and unique. The insert dialog generates one in the form `spe_` followed by 24 hex characters. The remoting module sends it in the token's `kid` header so SPE can find the client. |
+| **Shared Secret** | Required. The key used to sign tokens. At least 32 characters for HS256, 48 for HS384 and 64 for HS512. The insert dialog generates a 64-character hex secret. |
+
+The insert dialog shows the generated Access Key Id and Shared Secret, and an alert repeats both after the item is created. **Copy them then: the secret is not shown again.** To replace a secret, open **Edit Remoting Client** and choose to rotate it. The new value is shown once after you save.
+
+### Step by step: a Shared Secret Client
+
+1. Create the [Remoting Policy](restriction-profiles.md#step-by-step-a-read-only-reporting-policy) the consumer needs, if it doesn't exist yet.
+2. In the Content Editor, go to `/sitecore/system/Modules/PowerShell/Settings/Access/Remoting Clients/` and elevate the session when prompted.
+3. Right-click **Remoting Clients** and choose **Insert > Shared Secret Client**. Name it after the consumer, for example `Reporting-Dashboard`.
+4. Copy the generated **Access Key Id** and **Shared Secret**.
+5. Pick the **Impersonated User** and the **Remoting Policy**. Optionally set an expiry date and a request limit.
+6. Click **Create**, then give the Access Key Id and Shared Secret to the consumer through a secure channel.
+
+### Connecting with a Shared Secret Client
+
+Pass the Access Key Id and the secret to `New-ScriptSession`. No username is needed: the script runs as the client's **Impersonated User**.
 
 ```powershell
 Import-Module -Name SPE
 
-# Using an API Key shared secret
-$session = New-ScriptSession -Username admin -Password b `
-    -ConnectionUri https://sitecore.local `
-    -SharedSecret "my-api-key-secret"
+$session = New-ScriptSession -ConnectionUri "https://spe.dev.local" `
+    -AccessKeyId "spe_a3f7b2c891d4e6f0a1b2c3d4" `
+    -SharedSecret $env:SPE_SHARED_SECRET
 
 Invoke-RemoteScript -Session $session -ScriptBlock {
-    Get-Item -Path "master:\content\Home" | Select-Object Name, TemplateName
+    Get-ChildItem -Path "master:\content\Home" | Select-Object Name, TemplateName
 }
 
 Stop-ScriptSession -Session $session
 ```
 
-## Rate Limiting
+Use `-Algorithm HS384` or `-Algorithm HS512` with a secret long enough for that algorithm. The default is HS256.
 
-Each API Key can enforce per-consumer rate limits. When limits are exceeded, the server returns HTTP 429 with headers to guide retry behavior.
+## OAuth Client
+
+An OAuth Client accepts bearer tokens from an identity provider instead of a shared secret. SPE validates the token's signature with the provider's OAuth bearer settings, then matches the token to a client by its issuer and client id.
+
+![An OAuth Client with its Allowed Issuer and OAuth Client Ids](../.gitbook/assets/security-remoting-oauth-client.png)
+
+| Field | Description |
+| :--- | :--- |
+| **Allowed Issuer** | Required. The token's `iss` claim must match this value, typically your identity provider's issuer URL, for example `https://idp.example.com`. |
+| **OAuth Client Ids** | Required. Permitted caller client ids, one per line. SPE reads the token's `client_id` claim first, then `azp` (Auth0, Entra ID v2.0, Google), `appid` (Entra ID v1.0) and `cid` (Okta). |
+
+An OAuth Client also needs the OAuth bearer authentication provider turned on in `Spe.OAuthBearer.config`, which ships as `Spe.OAuthBearer.config.example`. The callers pass the token they obtained from the provider:
+
+```powershell
+$session = New-ScriptSession -ConnectionUri "https://spe.dev.local" -AccessToken $token
+```
+
+## Checks when a client is saved
+
+SPE refuses to save a client that would make authentication ambiguous or too broad:
+
+- A Shared Secret Client whose **Access Key Id** is already used by another client.
+- An OAuth Client whose **OAuth Client Ids** contains a wildcard (`*` or `?`), an id shorter than 8 characters, or a placeholder word such as `admin`, `test`, `client` or `default`.
+- An OAuth Client that claims an issuer and client id pair already registered to another OAuth Client.
+
+The Content Editor shows the reason and the item is not saved.
+
+## Throttling
+
+When a client has a request limit, remoting responses include:
 
 | Header | Description |
 | :--- | :--- |
-| `X-RateLimit-Limit` | Maximum requests allowed in the window. |
-| `X-RateLimit-Remaining` | Remaining requests in the current window. |
-| `X-RateLimit-Reset` | When the rate limit window resets. |
-| `Retry-After` | Seconds to wait before retrying (on 429 responses). |
+| `X-RateLimit-Limit` | The request limit for the window. |
+| `X-RateLimit-Remaining` | Requests left in the current window. |
+| `X-RateLimit-Reset` | When the window resets, as a Unix timestamp. |
+| `Retry-After` | Seconds to wait, on a 429 response. |
 
-The `Invoke-RemoteScript` client command handles 429 responses automatically.
+`Invoke-RemoteScript` retries a 429 and waits for `Retry-After` only when you pass `-MaxRetries`. The default is no retry. Retried scripts can run twice, so make them safe to repeat.
+
+## Authentication failures
+
+A rejected Shared Secret Client returns 401 with an `X-Spe-AuthFailureReason` header: `expired`, `disabled` or `invalid`. `invalid` covers an unknown Access Key Id and a wrong signature.
+
+If duplicates get in another way, for example through serialized items, SPE logs a warning when it loads the clients. It also warns about an enabled client with no **Impersonated User**, and a client whose **Remoting Policy** item was deleted. A client pointing at a deleted policy gets a deny-all policy until you fix the field.
 
 ## Caching
 
-API Key items are cached with a configurable TTL (default: 10 seconds, via `Spe.AuthorizationCacheExpirationSecs`). The cache is automatically invalidated when API Key items are saved or deleted.
+SPE caches Remoting Clients and Remoting Policies for `Spe.AuthorizationCacheExpirationSecs` seconds (10 by default) and clears the cache when an item under `Settings/Access` is saved or deleted.
 
-## Security Considerations
+## Security considerations
 
-- **Use unique secrets per consumer** — never share a secret across multiple integrations
-- **Assign least-privilege profiles** — use `read-only` or `content-editor` unless full access is needed
-- **Enable throttling for external consumers** — protect the Sitecore instance from excessive load
-- **Duplicate secret warnings** — if two API Keys share the same secret, a warning is logged automatically
+- **One client per consumer.** Revoking or throttling one integration should not affect another.
+- **Least privilege twice over.** Limit commands with the Remoting Policy and content access with the Impersonated User's item security.
+- **Set an expiry** for temporary access, such as a contractor or a migration job.
+- **Throttle external consumers** to protect the instance from runaway loops.
+- **Keep secrets out of scripts.** Read them from environment variables or a secret store, as in the example above.
 
-## Related Topics
+## Related topics
 
-- [Restriction Profiles](restriction-profiles.md) — Profile definitions and features
-- [Web Services](web-services.md) — Enabling and securing remoting
-- [Remoting Authentication](../remoting.md#authentication) — Authentication overview
+- [Remoting Policies](restriction-profiles.md): what a client is allowed to run
+- [Remoting](../remoting.md): the remoting module and its cmdlets
+- [Web Services](web-services.md): enabling the remoting service
+- [Session Elevation](session-elevation.md): the ItemSave gate that protects `Settings/Access`
