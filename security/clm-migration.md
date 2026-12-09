@@ -106,7 +106,7 @@ A command is blocked by the active profile. Check the `X-SPE-BlockedCommand` res
 **Options:**
 - Use an alternative command not on the blocklist
 - Register the script as [trusted](remoting-policies.md#removed-before-release)
-- Add the command to the profile's allowlist via [item-based overrides](remoting-policies.md#item-based-overrides)
+- Add the command to the profile's allowlist via [item-based overrides](remoting-policies.md#removed-before-release)
 
 ### 429 Too Many Requests
 

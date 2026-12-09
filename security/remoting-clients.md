@@ -56,16 +56,24 @@ For the **Impersonated User**, create a dedicated user with only the item access
 | **Access Key Id** | Required and unique. The insert dialog generates one in the form `spe_` followed by 24 hex characters. The remoting module sends it in the token's `kid` header so SPE can find the client. |
 | **Shared Secret** | Required. The key used to sign tokens. At least 32 characters for HS256, 48 for HS384 and 64 for HS512. The insert dialog generates a 64-character hex secret. |
 
-The insert dialog shows the generated Access Key Id and Shared Secret, and an alert repeats both after the item is created. **Copy them then: the secret is not shown again.** To replace a secret, open **Edit Remoting Client** and choose to rotate it. The new value is shown once after you save.
+The **Authentication** tab of the insert dialog shows the generated Access Key Id and Shared Secret. You can change the Access Key Id before you create the client. **Copy both before you click Create:** the edit dialog doesn't show the secret again. To replace a secret, open **Edit Remoting Client** and choose to rotate it. The new value is shown once after you save.
+
+![The Authentication tab of Create Shared Secret Client, with the generated Access Key Id and Shared Secret](../.gitbook/assets/security-remoting-shared-secret-dialog.png)
+
+{% hint style="warning" %}
+The Content Editor shows the **Shared Secret** field in plain text to anyone who can open the item. Keep `Settings/Access` behind [session elevation](session-elevation.md) and restrict read access to it.
+{% endhint %}
 
 ### Step by step: a Shared Secret Client
 
 1. Create the [Remoting Policy](remoting-policies.md#step-by-step-a-read-only-reporting-policy) the consumer needs, if it doesn't exist yet.
 2. In the Content Editor, go to `/sitecore/system/Modules/PowerShell/Settings/Access/Remoting Clients/` and elevate the session when prompted.
-3. Right-click **Remoting Clients** and choose **Insert > Shared Secret Client**. Name it after the consumer, for example `Reporting-Dashboard`.
-4. Copy the generated **Access Key Id** and **Shared Secret**.
-5. Pick the **Impersonated User** and the **Remoting Policy**. Optionally set an expiry date and a request limit.
-6. Click **Create**, then give the Access Key Id and Shared Secret to the consumer through a secure channel.
+3. Right-click **Remoting Clients** and choose **Insert > Shared Secret Client**.
+4. On the **Status** tab, name the client after the consumer, for example `Reporting-Dashboard`, and check **Enabled**. It is unchecked by default.
+5. On the **Authentication** tab, copy the generated **Access Key Id** and **Shared Secret**.
+6. On the **Runtime** tab, pick the **Impersonated User** and the **Remoting Policy**. Optionally set an expiry date.
+7. Optionally, on the **Throttling** tab, set a request limit, a window and an action.
+8. Click **Create**, then give the Access Key Id and Shared Secret to the consumer through a secure channel.
 
 ### Connecting with a Shared Secret Client
 

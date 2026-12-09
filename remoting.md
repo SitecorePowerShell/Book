@@ -345,7 +345,7 @@ A restriction profile is blocking a command. Check the `X-SPE-BlockedCommand` re
 
 - Use an alternative command that is not blocked
 - Register the script as a [trusted script](security/remoting-policies.md#removed-before-release)
-- Adjust the profile's command list via [item-based overrides](security/remoting-policies.md#item-based-overrides)
+- Adjust the profile's command list via [item-based overrides](security/remoting-policies.md#removed-before-release)
 
 ### HTTP 429 Too Many Requests
 

@@ -67,9 +67,15 @@ Treat the **Script Execution** group (below) the same way. `Invoke-Script`, `Imp
 
 ## Creating and editing a policy
 
-Policies have their own dialogs. Right-click the `Policies` folder and choose **Insert > Remoting Policy** to open **Create Remoting Policy**. Right-click an existing policy and choose **Edit Remoting Policy** to change it.
+Policies have their own dialogs. Right-click the `Policies` folder and choose **Insert > Remoting Policy** to open **Create Remoting Policy**. Right-click an existing policy and choose **Edit Remoting Policy** to change it. Use **Insert > Remoting Policies Folder** to group policies.
 
-![Insert options under Settings/Access: Remoting Policy on the Policies folder](../.gitbook/assets/security-remoting-access-insert-options.png)
+The dialog has three tabs:
+
+- **General**: the policy name, the language mode (Constrained Language or Full Language) and the audit level.
+- **Inline Remoting**: the allowed commands, offered as the groups below, plus an **Additional Commands** box for anything the groups don't cover.
+- **Web API**: the **Approved Scripts**, listed by name from the Web API scripts installed in the Script Library.
+
+![The Inline Remoting tab of Create Remoting Policy, with two Inert command groups selected](../.gitbook/assets/security-remoting-policy-dialog.png)
 
 The dialog sets the language mode and audit level, and offers the allowed commands in groups so you can add a related set in one step. Groups prefixed `Inert:` only read; groups prefixed `State Change:` modify content, security or system state.
 
@@ -103,18 +109,10 @@ When a policy is saved, SPE tidies **Allowed Commands**: it drops blank lines, `
 This example gives a reporting integration read access to content and nothing else.
 
 1. In the Content Editor, go to `/sitecore/system/Modules/PowerShell/Settings/Access/Policies/` and elevate the session when prompted.
-2. Right-click **Policies** and choose **Insert > Remoting Policy**. Name it `ReadOnly-Reporting`.
-3. Leave the language mode as **Constrained Language**.
-4. Add the commands the integration needs, for example:
-
-   ```text
-   Get-Item
-   Get-ChildItem
-   Select-Object
-   Where-Object
-   ```
-
-5. In **Approved Scripts**, select any Web API scripts the integration calls by name. Leave it empty if it only sends inline scripts.
+2. Right-click **Policies** and choose **Insert > Remoting Policy**.
+3. On the **General** tab, name it `ReadOnly-Reporting` and leave the language mode as **Constrained Language**.
+4. On the **Inline Remoting** tab, select **Inert: Item Discovery and Inspection** and **Inert: Data Transformation**. Together they allow commands such as `Get-Item`, `Get-ChildItem`, `Select-Object` and `Where-Object`, and nothing that changes content.
+5. On the **Web API** tab, select any Web API scripts the integration calls by name. Leave it empty if it only sends inline scripts.
 6. Create a [Shared Secret Client](remoting-clients.md#step-by-step-a-shared-secret-client) and set its **Remoting Policy** to `ReadOnly-Reporting`.
 
 An inline script such as the following now runs. A script that calls `Remove-Item` or `Set-ItemTemplate` returns 403.
