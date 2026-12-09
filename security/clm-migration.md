@@ -63,7 +63,7 @@ Get-Content "$SitecoreLogFolder\SPE.log.*.txt" | Where-Object { $_ -match "\[Sec
 Review audit log violations and address them:
 
 - **Replace blocked commands** with allowed alternatives where possible
-- **Register essential scripts** as [trusted](trusted-scripts.md) if they legitimately need CLM bypass
+- **Register essential scripts** as [trusted](remoting-policies.md#removed-before-release) if they legitimately need CLM bypass
 - **Create item-based overrides** if built-in profiles need customization
 - **Use `New-PSObject`** instead of `[PSCustomObject]@{}` for CLM-safe object creation
 
@@ -90,7 +90,7 @@ Monitor for 403 responses from remoting clients and adjust trusted scripts or pr
 
 ### Step 5: Migrate to API Keys (Optional)
 
-For per-consumer security, create [API Key](api-keys.md) items:
+For per-consumer security, create [API Key](remoting-clients.md) items:
 
 1. Create API Key items at `/sitecore/system/Modules/PowerShell/Settings/Remoting/API Keys/`
 2. Assign appropriate profiles per consumer
@@ -105,8 +105,8 @@ A command is blocked by the active profile. Check the `X-SPE-BlockedCommand` res
 
 **Options:**
 - Use an alternative command not on the blocklist
-- Register the script as [trusted](trusted-scripts.md)
-- Add the command to the profile's allowlist via [item-based overrides](restriction-profiles.md#item-based-overrides)
+- Register the script as [trusted](remoting-policies.md#removed-before-release)
+- Add the command to the profile's allowlist via [item-based overrides](remoting-policies.md#removed-before-release)
 
 ### 429 Too Many Requests
 
@@ -125,8 +125,8 @@ If scripts appear to work but produce unexpected results, check audit logs for v
 
 ## Related Topics
 
-- [Restriction Profiles](restriction-profiles.md) — Profile definitions and features
-- [API Keys](api-keys.md) — Per-consumer credentials
-- [Trusted Scripts](trusted-scripts.md) — Bypass CLM for specific scripts
-- [Item Path Restrictions](item-path-restrictions.md) — Content tree access control
+- [Restriction Profiles](remoting-policies.md) — Profile definitions and features
+- [API Keys](remoting-clients.md) — Per-consumer credentials
+- [Trusted Scripts](remoting-policies.md#removed-before-release) — Bypass CLM for specific scripts
+- [Item Path Restrictions](remoting-policies.md#removed-before-release) — Content tree access control
 - [Logging and Monitoring](logging-and-monitoring.md) — Audit log analysis
