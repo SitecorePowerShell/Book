@@ -27,7 +27,7 @@ Remoting Policies apply only to requests that authenticate as a Remoting Client,
 
 Every authenticated remoting request writes an `authenticated` line to the SPE log, with an `authKind` that says how the caller signed in:
 
-```
+```text
 AUDIT (sitecore\admin) [Remoting] action=authenticated service=remoting endpoint=script ip=10.0.0.27 user=sitecore\admin authKind=configSecret remotingClient=<config> remotingClientKid=<none> clientId=<none> sessionId=b0016c63-096a-433f-8650-a471ecb8e114 rid=8048177a
 ```
 
@@ -57,7 +57,7 @@ Create a [Remoting Policy](remoting-policies.md#creating-and-editing-a-policy) f
 
 Then try the caller's scripts in the ISE under that policy before any caller depends on it. On the ISE's **Context** tab, pick the policy from **Policy** in the **Runspace** group, and run the script. The ISE checks the script against **Allowed Commands** and runs it in the policy's language mode, the same as the remoting service would. A command that isn't allowed stops the script before any of it runs, with a message that names the command:
 
-```
+```text
 Blocked by policy 'ReadOnly-Reporting': command 'Remove-Item' is not in AllowedCommands.
 ```
 
