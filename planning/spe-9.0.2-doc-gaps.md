@@ -82,7 +82,7 @@ Priority: **P1** = the Book currently states something wrong for 9.0.2. **P2** =
   | `X-Spe-BlockedCommand`, `X-Spe-Policy` | Only when `Spe.Remoting.DetailedErrors=true`. |
   | `X-Spe-AuthFailureReason` | Authentication failures. |
 
-### G3 (P2). OAuth bearer authentication (not documented)
+### G3 (P2). OAuth bearer authentication (done in #69)
 
 - `App_Config/Include/Spe/Spe.OAuthBearer.config.example` (189 lines): JWKS endpoint, issuers, audiences, and routing to more than one IdP.
 - The `<authenticationProviders hint="list:AddProvider">` element in `Spe.config`. Tokens are dispatched by `alg`: `HS*` goes to the shared secret provider, `RS*`/`ES*` go to OAuth.
