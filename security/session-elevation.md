@@ -27,7 +27,7 @@ Entry points where scripts enter Sitecore through built-in interfaces.
 **Built-in Gates:**
 - **Console** - PowerShell Console application
 - **ISE** - Integrated Scripting Environment
-- **ItemSave** - Saving PowerShell script items in Content Editor
+- **ItemSave** - Creating, viewing and saving protected items in Content Editor: PowerShell script items, and the items under `/sitecore/system/Modules/PowerShell/Settings/Access` (Delegated Access, [Remoting Clients](remoting-clients.md) and [Remoting Policies](remoting-policies.md))
 
 Each gate can reference a token that controls its elevation requirements.
 
@@ -162,7 +162,7 @@ Users can manually drop the elevated session if they finish working early.
 
 **Before Elevation:**
 
-When editing PowerShell Module, Script Library, or Script items, sensitive fields are hidden and a warning appears:
+When editing PowerShell Module, Script Library, or Script items, or any item under `Settings/Access` (Delegated Access, Remoting Clients and Remoting Policies), sensitive fields are hidden and a warning appears:
 
 ![Elevate session](../.gitbook/assets/security-elevatedsessionstate-contenteditor.png)
 

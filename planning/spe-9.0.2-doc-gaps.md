@@ -8,7 +8,9 @@ Working document, not part of the published book (not listed in `SUMMARY.md`).
 
 ## Ground rule: no published page is removed
 
-Any page that is publicly available stays at its current URL. A page whose feature no longer exists is rewritten in place or reduced to a short page that explains the change and links to its replacement. Pages can be added; existing paths in `SUMMARY.md` are not deleted.
+Any page that is live on <https://doc.sitecorepowershell.com> stays at its current URL. A page whose feature no longer exists is rewritten in place or reduced to a short page that explains the change and links to its replacement. Pages can be added; published paths in `SUMMARY.md` are not deleted.
+
+A page that exists only on `release/9.0` was never published and can be renamed, merged or removed. As of 2026-12-09 that covers `security/restriction-profiles.md`, `security/api-keys.md`, `security/trusted-scripts.md`, `security/item-path-restrictions.md` and `security/clm-migration.md` (all return 404 in production). G1 (#67) renamed the first two to `remoting-policies.md` and `remoting-clients.md` and removed the next two. `clm-migration.md` is free to relocate or merge in G2.
 
 ## Why the 9.0 security pages drifted
 
@@ -49,12 +51,12 @@ Priority: **P1** = the Book currently states something wrong for 9.0.2. **P2** =
 
 ### G1 (P1). Security pages describe a design that did not ship
 
-| Page | Problem | Proposed treatment (URL kept) |
+| Page | Problem | Treatment (done in #67) |
 | :--- | :--- | :--- |
-| `security/restriction-profiles.md` | Built-in profiles `unrestricted`, `read-only`, `read-only-strict`, `content-editor` and their config do not exist. | Rewrite as **Remoting Policies**. Keep the title link in `SUMMARY.md` or rename the nav label only. |
-| `security/api-keys.md` | Wrong template (`Remoting API Key`) and path (`Settings/Remoting/API Keys`). | Rewrite as **Remoting Clients** (Shared Secret Client, OAuth Client). |
-| `security/trusted-scripts.md` | The trust registry was removed. | Short page: replaced by a policy's **Approved Scripts** field, with a link to Remoting Policies. |
-| `security/item-path-restrictions.md` | The feature was removed (#1456). | Short page: removed in the final 9.0, with alternatives (Sitecore item security on the impersonated user, Allowed Commands). |
+| `security/restriction-profiles.md` | Built-in profiles `unrestricted`, `read-only`, `read-only-strict`, `content-editor` and their config do not exist. | Rewritten as **Remoting Policies** and renamed to `security/remoting-policies.md`. The page was never published, so the path could change. |
+| `security/api-keys.md` | Wrong template (`Remoting API Key`) and path (`Settings/Remoting/API Keys`). | Rewritten as **Remoting Clients** (Shared Secret Client, OAuth Client) and renamed to `security/remoting-clients.md`. |
+| `security/trusted-scripts.md` | The trust registry was removed. | Removed (never published). Folded into `remoting-policies.md#removed-before-release`: replaced by a policy's **Approved Scripts** field. |
+| `security/item-path-restrictions.md` | The feature was removed (#1456). | Removed (never published). Folded into `remoting-policies.md#removed-before-release`, with alternatives (Sitecore item security on the impersonated user, Allowed Commands). |
 
 **Source material:** `docs/remoting-policy-setup.md` (tagged "TODO: Add this content to the SPE Book") and `docs/remoting-policy-commands.md` (allowlist command groups) in the SPE repo.
 

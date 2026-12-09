@@ -50,8 +50,8 @@ The Sitecore PowerShell Extensions (SPE) is a Sitecore development accelerator t
 - Follow existing documentation structure and style
 - Reference Sitecore API and PowerShell cmdlets accurately
 - Keep security warnings prominent for sensitive features
-- Never remove a page that is publicly available. When a feature is removed or replaced, rewrite the page in place or reduce it to a short note linking to its replacement, and keep its path in `SUMMARY.md`
-- Screenshots: capture from the local Docker stack (`https://spe.dev.local`) on a build matching the documented release. Stage sample items and short example scripts so the feature is shown in use, widen the Content Editor tree pane so item names are readable, and keep the window size consistent across a set
+- Never remove a page that is publicly available, meaning live on <https://doc.sitecorepowershell.com> (check `https://doc.sitecorepowershell.com/sitemap-pages.xml` or request the URL). When a feature is removed or replaced, rewrite the page in place or reduce it to a short note linking to its replacement, and keep its path in `SUMMARY.md`. A page that exists only on an unpublished branch (for example `release/*`) can be renamed, merged or removed; update every link to it in the same commit
+- Screenshots: capture from the local Docker stack (`https://spe.dev.local`) on a build matching the documented release. Stage sample items and short example scripts so the feature is shown in use, widen the Content Editor tree pane so item names are readable, and keep the window size consistent across a set. Apply a light blur to any secret value visible in a shot (shared secrets, passwords, tokens), even sample values from the local stack
 
 ## Important Notes
 

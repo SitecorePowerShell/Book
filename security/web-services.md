@@ -38,7 +38,7 @@ Services are configured in `App_Config\Include\Spe\Spe.config`:
 ```
 
 {% hint style="info" %}
-The `profile` attribute assigns a [restriction profile](restriction-profiles.md) that controls language mode, command access, and item path restrictions for all requests through that service. The profile can be overridden per-request by JWT scope claims or [API Key](api-keys.md) configuration. See [Restriction Profiles](restriction-profiles.md) for details.
+The `profile` attribute assigns a [restriction profile](remoting-policies.md) that controls language mode, command access, and item path restrictions for all requests through that service. The profile can be overridden per-request by JWT scope claims or [API Key](remoting-clients.md) configuration. See [Restriction Profiles](remoting-policies.md) for details.
 {% endhint %}
 
 ## Service Descriptions
@@ -575,8 +575,8 @@ $session = New-ScriptSession -Username "domain\user" -Password "password" -Conne
 
 ## Related Topics
 
-- [Restriction Profiles](restriction-profiles.md) - Configure language mode and command restrictions per service
-- [API Keys](api-keys.md) - Per-consumer credentials with profile binding and rate limiting
+- [Restriction Profiles](remoting-policies.md) - Configure language mode and command restrictions per service
+- [API Keys](remoting-clients.md) - Per-consumer credentials with profile binding and rate limiting
 - [File Upload Restrictions](file-upload-restrictions.md) - Configure allowed file types and paths
 - [IIS Security](iis-security.md) - Additional IIS-level hardening
 - [Remoting](../remoting.md) - Using SPE Remoting features

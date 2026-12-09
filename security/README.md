@@ -47,7 +47,7 @@ Control external access to SPE through web services:
 - Role-based authorization
 - Configuration examples for different scenarios
 
-#### [Restriction Profiles](restriction-profiles.md)
+#### [Restriction Profiles](remoting-policies.md)
 
 Control what remote sessions can do with tiered security profiles:
 
@@ -57,7 +57,7 @@ Control what remote sessions can do with tiered security profiles:
 - Profile resolution order (JWT scope, API Key, service-level)
 - Item-based overrides for customization
 
-#### [API Keys](api-keys.md)
+#### [API Keys](remoting-clients.md)
 
 Per-consumer credentials with granular access control:
 
@@ -66,7 +66,7 @@ Per-consumer credentials with granular access control:
 - Per-key rate limiting and throttling
 - Replaces shared global secret approach
 
-#### [Trusted Scripts](trusted-scripts.md)
+#### [Trusted Scripts](remoting-policies.md#removed-before-release)
 
 Allow specific scripts to bypass CLM restrictions:
 
@@ -74,7 +74,7 @@ Allow specific scripts to bypass CLM restrictions:
 - Profile-bound trust entries
 - Built-in trusted scripts for SPE core functions
 
-#### [Item Path Restrictions](item-path-restrictions.md)
+#### [Item Path Restrictions](remoting-policies.md#removed-before-release)
 
 Control which Sitecore content paths are accessible through remoting:
 
@@ -300,14 +300,14 @@ Each layer provides additional protection. If one layer is compromised, others p
 
 **Steps:**
 
-1. Choose a [restriction profile](restriction-profiles.md) (`read-only`, `read-only-strict`, or `content-editor`)
+1. Choose a [restriction profile](remoting-policies.md) (`read-only`, `read-only-strict`, or `content-editor`)
 2. Assign the profile to the remoting service in [Web Services](web-services.md)
-3. Create [API Keys](api-keys.md) for each consumer with appropriate profiles
+3. Create [API Keys](remoting-clients.md) for each consumer with appropriate profiles
 4. Start with `enforcement="Audit"` for dry-run validation
 5. Monitor logs for `[Security]` violations
 6. Switch to `enforcement="Enforce"` after validating audit logs
-7. Configure [item path restrictions](item-path-restrictions.md) for sensitive content
-8. Register essential scripts as [trusted](trusted-scripts.md) if needed
+7. Configure [item path restrictions](remoting-policies.md#removed-before-release) for sensitive content
+8. Register essential scripts as [trusted](remoting-policies.md#removed-before-release) if needed
 
 See the [CLM Migration Guide](clm-migration.md) for detailed rollout steps.
 
@@ -388,9 +388,9 @@ See the [CLM Migration Guide](clm-migration.md) for detailed rollout steps.
 - **New to SPE Security?** Start with [Getting Started](getting-started.md)
 - **Deploying to production?** Use the [Security Checklist](security-checklist.md)
 - **Setting up automation?** See [Minimal Deployment](minimal-deployment.md)
-- **Securing remoting endpoints?** See [Restriction Profiles](restriction-profiles.md)
-- **Per-consumer credentials?** See [API Keys](api-keys.md)
-- **Trusting built-in functions?** See [Trusted Scripts](trusted-scripts.md)
+- **Securing remoting endpoints?** See [Restriction Profiles](remoting-policies.md)
+- **Per-consumer credentials?** See [API Keys](remoting-clients.md)
+- **Trusting built-in functions?** See [Trusted Scripts](remoting-policies.md#removed-before-release)
 - **Migrating to CLM?** See [CLM Migration Guide](clm-migration.md)
 - **Need to debug?** Check [Logging and Monitoring](logging-and-monitoring.md)
 
