@@ -101,7 +101,7 @@ For each caller:
 
 5. Check the SPE log: the caller's `authenticated` lines now show `authKind=sharedSecretClient` and its `remotingClientKid`.
 
-A caller that already signs in through an identity provider can use an [OAuth Client](remoting-clients.md#oauth-client) instead.
+A caller that already signs in through an identity provider can use an [OAuth Client](remoting-clients.md#oauth-client) instead (see [OAuth Bearer Authentication](oauth-bearer.md)).
 
 ## Step 4: Retire unrestricted access
 

@@ -80,7 +80,7 @@ SPE 9.0 includes several JWT enhancements:
 
 - **HS384 and HS512 support** — pass `-Algorithm HS384` or `-Algorithm HS512` to `New-ScriptSession` along with the shared secret. The default is `HS256`. The secret must be at least 32 characters for HS256, 48 for HS384 and 64 for HS512.
 - **`iat`/`nbf` claim validation** — tokens are validated for issued-at and not-before claims
-- **`iat` by default** — `New-Jwt` now adds an `iat` claim. Pass `-NoIssuedAt` to leave it out for a server that rejects it.
+- **`iat` by default** — `New-Jwt` now adds an `iat` claim. Pass `-NoIssuedAt` to `New-Jwt` when a third-party receiver rejects tokens that carry `iat`. `New-ScriptSession` always sends it.
 - **Configurable token lifetime** — adjust token expiration to match your security requirements
 - **Proper HTTP status codes** — authentication failures now return HTTP 401 instead of 500, making it easier to distinguish auth problems from server errors
 
