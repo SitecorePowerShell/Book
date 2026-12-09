@@ -138,7 +138,7 @@ All log messages follow the structured format with one of 29 categories. Securit
 | `Auth` | Shared secret token checks, such as a rejected algorithm or a missing `iat` claim |
 | `AuthConfig` | Authentication configuration warnings at startup |
 | `JWT` | JWT validation: signature, token type, and the expiry, not-before, lifetime, audience and issuer claims |
-| `OAuthBearer` | OAuth bearer token validation for [OAuth Clients](remoting-clients.md#oauth-client) |
+| `OAuthBearer` | [OAuth bearer](oauth-bearer.md) token validation for [OAuth Clients](remoting-clients.md#oauth-client) |
 | `JWKS` | Fetching an identity provider's signing keys |
 | `Security` | Authorization checks and access control |
 | `DelegatedAccess` | Delegated access and impersonation |

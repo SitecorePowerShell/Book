@@ -108,11 +108,15 @@ An OAuth Client accepts bearer tokens from an identity provider instead of a sha
 | **Allowed Issuer** | Required. The token's `iss` claim must match this value, typically your identity provider's issuer URL, for example `https://idp.example.com`. |
 | **OAuth Client Ids** | Required. Permitted caller client ids, one per line. SPE reads the token's `client_id` claim first, then `azp` (Auth0, Entra ID v2.0, Google), `appid` (Entra ID v1.0) and `cid` (Okta). |
 
-An OAuth Client also needs the OAuth bearer authentication provider turned on in `Spe.OAuthBearer.config`, which ships as `Spe.OAuthBearer.config.example`. The callers pass the token they obtained from the provider:
+Both values must match the token exactly, apart from letter case in the issuer's scheme and host and a slash at the end of the issuer. Decode a token with `ConvertFrom-JwtPayload` to see them.
+
+An OAuth Client also needs the OAuth bearer provider turned on in `Spe.OAuthBearer.config`, which ships as `Spe.OAuthBearer.config.example`, with the same issuer in its `<allowedIssuers>`. The callers pass the token they got from the identity provider:
 
 ```powershell
 $session = New-ScriptSession -ConnectionUri "https://spe.dev.local" -AccessToken $token
 ```
+
+For the provider settings, a step-by-step setup with Sitecore Identity Server or Auth0, and troubleshooting, see [OAuth Bearer Authentication](oauth-bearer.md).
 
 ## Checks when a client is saved
 
@@ -140,6 +144,8 @@ When a client has throttling on (both **Request Limit** and **Throttle Window** 
 ## Authentication failures
 
 A rejected Shared Secret Client returns 401 with an `X-Spe-AuthFailureReason` header: `expired`, `disabled` or `invalid`. `invalid` covers an unknown Access Key Id and a wrong signature.
+
+An OAuth token that is valid but matches no enabled, unexpired OAuth Client returns 401 with `invalid`: a disabled or expired OAuth Client doesn't report `disabled` or `expired`. See [OAuth Bearer Authentication](oauth-bearer.md#troubleshooting).
 
 If duplicates get in another way, for example in sibling folders or through serialized items, SPE logs a warning when it loads the clients. It also warns about an enabled client with no **Impersonated User**, and a client whose **Remoting Policy** item was deleted. A client pointing at a deleted policy gets a deny-all policy until you fix the field.
 
