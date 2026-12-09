@@ -9,8 +9,9 @@ Environment variables use the `SPE_` prefix and override `appsettings.json` valu
 | Variable | Description |
 | :--- | :--- |
 | `SPE_URL` | Sitecore instance URL. |
-| `SPE_SHARED_SECRET` | Authentication shared secret or API key. |
-| `SPE_USERNAME` | User to impersonate (e.g., `sitecore\mcp`). |
+| `SPE_ACCESS_KEY_ID` | The **Access Key Id** of a [Shared Secret Client](../security/remoting-clients.md#shared-secret-client). When set, the MCP Server authenticates as that client. |
+| `SPE_SHARED_SECRET` | The Shared Secret Client's **Shared Secret**. Without `SPE_ACCESS_KEY_ID`, the config-level shared secret from `Spe.config`. |
+| `SPE_USERNAME` | User to impersonate (e.g., `sitecore\mcp`). Ignored when `SPE_ACCESS_KEY_ID` is set: the script runs as the client's Impersonated User. |
 | `SPE_TRANSPORT` | Transport protocol: `stdio` or `http`. |
 
 Within `appsettings.json`, use the `env:` prefix to reference environment variables:
@@ -79,9 +80,34 @@ Configure one or more Sitecore instances. The MCP Server can switch between inst
 | Setting | Description |
 | :--- | :--- |
 | `Url` | Sitecore instance URL. |
-| `Auth.SharedSecret` | Shared secret or API key for authentication. |
-| `Auth.Username` | User to impersonate for the remote session. |
+| `Auth.AccessKeyId` | The **Access Key Id** of a Shared Secret Client. Leave it out to use the config-level shared secret. |
+| `Auth.SharedSecret` | The Shared Secret Client's secret, or the config-level shared secret when `Auth.AccessKeyId` is empty. |
+| `Auth.Username` | User to impersonate for the remote session. Ignored when `Auth.AccessKeyId` is set. |
 | `DefaultDatabase` | Default Sitecore database (typically `master`). |
+
+### Connecting as a Shared Secret Client
+
+A [Shared Secret Client](../security/remoting-clients.md#shared-secret-client) is the recommended way to connect to SPE 9.0 or later. The client's [Remoting Policy](../security/remoting-policies.md) limits what the MCP Server can run on the server, whatever the sandbox mode, and the script runs as the client's **Impersonated User**. A request signed with the config-level shared secret runs unrestricted.
+
+```json
+{
+  "Spe": {
+    "Instances": {
+      "default": {
+        "Url": "https://sitecore.local",
+        "Auth": {
+          "Type": "sharedSecret",
+          "AccessKeyId": "env:SPE_ACCESS_KEY_ID",
+          "SharedSecret": "env:SPE_SHARED_SECRET"
+        },
+        "DefaultDatabase": "master"
+      }
+    }
+  }
+}
+```
+
+With `AccessKeyId` set, the MCP Server sends it as the token's `kid` header and leaves out the username. It refuses to start if the secret is shorter than the algorithm needs: 32 characters for HS256, 48 for HS384 and 64 for HS512. If authentication fails, run `spe_test_connection` for a checklist of likely causes.
 
 ## Security
 

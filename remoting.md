@@ -27,36 +27,45 @@ The remoting services use a combination of a SOAP service \(ASMX\) and HttpHandl
 Introduced in SPE 9.0.
 {% endhint %}
 
-SPE remoting supports multiple authentication methods. **API keys are the recommended approach** for new integrations as they provide per-consumer security profiles, rate limiting, and user impersonation without sharing a global secret.
+A remoting request authenticates in one of four ways. Only the first two are limited by a [Remoting Policy](security/remoting-policies.md).
 
-#### API Key Authentication (Recommended)
-
-API keys are managed as Sitecore content items under `/sitecore/system/Modules/PowerShell/Settings/Remoting/API Keys/`. Each key can be configured with:
-
-| Property | Description |
-| :--- | :--- |
-| `Shared Secret` | The authentication secret for this key. |
-| `Enabled` | Activate or deactivate the key. |
-| `Profile` | The restriction profile applied to sessions using this key. |
-| `Impersonate User` | Optional user context for the remote session. |
-| `Request Limit` | Maximum requests within the throttle window. |
-| `Throttle Window` | Time window for rate limiting. |
-
-When rate limits are exceeded, the server returns HTTP 429 with rate limit headers:
-
-| Header | Description |
-| :--- | :--- |
-| `X-RateLimit-Limit` | Maximum requests allowed. |
-| `X-RateLimit-Remaining` | Remaining requests in the current window. |
-| `X-RateLimit-Reset` | When the rate limit resets. |
+| Method | Configured in | What limits the caller |
+| :--- | :--- | :--- |
+| **Shared Secret Client** (recommended) | A [Remoting Client](security/remoting-clients.md) item | The client's Remoting Policy, Impersonated User and throttle settings. |
+| **OAuth Client** | A [Remoting Client](security/remoting-clients.md#oauth-client) item and the OAuth bearer provider | The same as a Shared Secret Client. |
+| **Config-level shared secret** | `<sharedSecret>` in `Spe.config` | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
+| **Username and password** | A Sitecore user | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
 
 {% hint style="warning" %}
-**Prefer API keys over SharedSecret.** The legacy shared secret approach uses a single global secret for all consumers. API keys provide individual secrets with per-key profiles, rate limiting, and audit trails.
+**Give each remote consumer its own Remoting Client.** A request that doesn't match a Remoting Client runs unrestricted, whatever the account. Keep the config-level secret and username and password for trusted automation only. To move existing callers over, see [Adopting Remoting Policies](security/remoting-policy-rollout.md).
 {% endhint %}
 
-#### Shared Secret Authentication (Legacy)
+#### Shared Secret Client (recommended)
 
-The original authentication method uses a single shared secret configured in `Spe.config`. This method is retained for backwards compatibility.
+A Shared Secret Client is an item under `/sitecore/system/Modules/PowerShell/Settings/Access/Remoting Clients/` with its own **Access Key Id** and **Shared Secret**. Pass both to `New-ScriptSession`. No username is needed: the script runs as the client's **Impersonated User**, limited by the client's **Remoting Policy**.
+
+```powershell
+Import-Module -Name SPE
+$session = New-ScriptSession -ConnectionUri "https://remotesitecore" `
+    -AccessKeyId "spe_a3f7b2c891d4e6f0a1b2c3d4" `
+    -SharedSecret $env:SPE_SHARED_SECRET
+Invoke-RemoteScript -Session $session -ScriptBlock { Get-Item -Path "master:\content\Home" | Select-Object Name }
+Stop-ScriptSession -Session $session
+```
+
+See [Remoting Clients](security/remoting-clients.md) to create one, and [Remoting Policies](security/remoting-policies.md) for what it may run. A client can also be throttled. Its responses then carry `X-RateLimit-*` headers, and a caller over the limit gets 429 (see [Throttling](security/remoting-clients.md#throttling)).
+
+#### OAuth Client
+
+An OAuth Client accepts a bearer token from an identity provider, passed with `New-ScriptSession -AccessToken`. See [OAuth Client](security/remoting-clients.md#oauth-client).
+
+#### Config-level shared secret
+
+The original method: one secret in the `<sharedSecret>` element of `Spe.config`, shared by every caller, with the username sent in the token. It ships commented out. A token signed with it carries no Access Key Id, so no Remoting Client or policy applies.
+
+```powershell
+$session = New-ScriptSession -Username admin -SharedSecret $env:SPE_SHARED_SECRET -ConnectionUri "https://remotesitecore"
+```
 
 #### JWT Improvements
 
@@ -172,56 +181,93 @@ The `-Raw` switch is equivalent to `-OutputFormat Raw` and continues to work for
 Introduced in SPE 9.0.
 {% endhint %}
 
-By default, errors in JSON responses are returned as flat strings. The `-StructuredErrors` switch on `Invoke-RemoteScript` opts into rich error objects that include diagnostic context for programmatic error handling.
+By default, errors in JSON responses are returned as flat strings. The `-StructuredErrors` switch on `Invoke-RemoteScript` asks for error objects instead, with the error category and id kept separate so a script can act on them.
 
 {% hint style="warning" %}
 Structured errors require `-OutputFormat Json`.
 {% endhint %}
 
-Each error object contains the following fields:
+How much each error object contains depends on the `Spe.Remoting.DetailedErrors` setting on the server.
+
+**Sanitized (default, `Spe.Remoting.DetailedErrors` is `false`).** The caller learns what kind of error happened, not where or why. The details stay in the SPE log under the correlation id.
 
 | Field | Description |
 | :--- | :--- |
-| `errorCategory` | The PowerShell error category (e.g., `ObjectNotFound`, `InvalidArgument`). |
-| `fullyQualifiedErrorId` | Unique identifier for the error. |
-| `exceptionType` | The .NET exception type name. |
-| `exceptionMessage` | The exception message text. |
-| `scriptStackTrace` | Stack trace showing where the error occurred in the script. |
-| `invocationInfo` | Invocation details including line and column numbers. |
-
-**Example:** The following demonstrates programmatic error handling with structured errors.
-
-```powershell
-Import-Module -Name SPE
-$session = New-ScriptSession -Username admin -Password b -ConnectionUri https://remotesitecore
-$response = Invoke-RemoteScript -Session $session -OutputFormat Json -StructuredErrors -ScriptBlock {
-    Get-Item -Path "master:\content\NonExistent"
-}
-Stop-ScriptSession -Session $session
-
-if ($response.errors) {
-    foreach ($err in $response.errors) {
-        Write-Warning "[$($err.errorCategory)] $($err.exceptionMessage)"
-        Write-Verbose $err.scriptStackTrace
-    }
-}
-```
-
-A structured error response looks like the following:
+| `correlationId` | The request id. Search the SPE log for `rid=<correlationId>` to find the full error. It is also sent as the `X-Spe-Request-Id` response header. |
+| `errorCategory` | The PowerShell error category, for example `ObjectNotFound`. |
+| `fullyQualifiedErrorId` | The error id, for example `ItemNotFound,Microsoft.PowerShell.Commands.GetItemCommand`. |
+| `message` | Always `Script error. See SPE log id=<correlationId>.` |
 
 ```json
 {
   "output": [],
   "errors": [
     {
+      "correlationId": "84062fb1",
       "errorCategory": "ObjectNotFound",
-      "fullyQualifiedErrorId": "ItemNotFound,Spe.Commands.Data.GetItemCommand",
-      "exceptionType": "System.Management.Automation.ItemNotFoundException",
-      "exceptionMessage": "Cannot find path 'master:\\content\\NonExistent'.",
-      "scriptStackTrace": "at <ScriptBlock>, <No file>: line 1",
-      "invocationInfo": { "line": 1, "column": 5 }
+      "fullyQualifiedErrorId": "ItemNotFound,Microsoft.PowerShell.Commands.GetItemCommand",
+      "message": "Script error. See SPE log id=84062fb1."
     }
   ]
+}
+```
+
+**Detailed (`Spe.Remoting.DetailedErrors` is `true`).** Each object also carries the real message, the exception type, the script stack trace and the invocation details. Turn this on in development environments only: it shows callers file paths and script text from the server.
+
+| Field | Description |
+| :--- | :--- |
+| `message` | The error message. |
+| `exceptionType`, `exceptionMessage` | The .NET exception type and its message. |
+| `categoryReason`, `categoryTargetName`, `categoryTargetType` | The rest of the error's category information. |
+| `scriptStackTrace` | Where in the script the error happened. |
+| `invocationInfo` | An object with `scriptName`, `scriptLineNumber`, `offsetInLine`, `line` and `positionMessage`. |
+
+```json
+{
+  "output": [],
+  "errors": [
+    {
+      "correlationId": "84062fb1",
+      "message": "Cannot find path 'master:\\content\\NonExistent' because it does not exist.",
+      "errorCategory": "ObjectNotFound",
+      "categoryReason": "IOException",
+      "categoryTargetName": "master:\\content\\NonExistent",
+      "categoryTargetType": "String",
+      "fullyQualifiedErrorId": "ItemNotFound,Microsoft.PowerShell.Commands.GetItemCommand",
+      "exceptionType": "System.IO.IOException",
+      "exceptionMessage": "Cannot find path 'master:\\content\\NonExistent' because it does not exist.",
+      "scriptStackTrace": "at <ScriptBlock>, <No file>: line 1",
+      "invocationInfo": {
+        "scriptName": "",
+        "scriptLineNumber": 1,
+        "offsetInLine": 1,
+        "line": "Get-Item -Path \"master:\\content\\NonExistent\"",
+        "positionMessage": "At line:1 char:1\r\n+ Get-Item -Path \"master:\\content\\NonExistent\"\r\n+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
+      }
+    }
+  ]
+}
+```
+
+`Invoke-RemoteScript` doesn't return this JSON. It writes each error to the error stream as a PowerShell error record, keeping the category and `fullyQualifiedErrorId`. In detailed mode the record also gets `RemoteScriptStackTrace` and `RemoteInvocationInfo` properties. Collect the records with `-ErrorVariable`.
+
+**Example:** The following handles errors from a remote script by category.
+
+```powershell
+Import-Module -Name SPE
+$session = New-ScriptSession -AccessKeyId $accessKeyId -SharedSecret $env:SPE_SHARED_SECRET -ConnectionUri https://remotesitecore
+Invoke-RemoteScript -Session $session -OutputFormat Json -StructuredErrors -ScriptBlock {
+    Get-Item -Path "master:\content\NonExistent"
+} -ErrorAction SilentlyContinue -ErrorVariable remoteErrors
+Stop-ScriptSession -Session $session
+
+foreach ($err in $remoteErrors) {
+    # In the default sanitized mode the message is "Script error. See SPE log id=<correlationId>."
+    Write-Warning "[$($err.CategoryInfo.Category)] $($err.Exception.Message)"
+    if ($err.RemoteScriptStackTrace) {
+        # Present only when Spe.Remoting.DetailedErrors is true on the server.
+        Write-Verbose $err.RemoteScriptStackTrace
+    }
 }
 ```
 
@@ -305,51 +351,53 @@ Invoke-RemoteScript -ScriptBlock {
 } -Session $session
 ```
 
-## Restriction Profiles
+## Response Headers
 
 {% hint style="info" %}
-Introduced in SPE 9.0.
+Introduced in SPE 9.0. Header names changed from `X-SPE-` to `X-Spe-` during the 9.0 development builds. HTTP header names are case-insensitive, but code that compares them as exact strings needs the new spelling.
 {% endhint %}
 
-Remoting endpoints can be secured with [restriction profiles](security/remoting-policies.md) that control language mode, command access, and content path visibility. When a profile is active, response headers indicate the restriction state:
+The remoting service adds these headers to its responses:
 
-| Header | Description |
+| Header | When it is sent |
 | :--- | :--- |
-| `X-SPE-Profile` | The active restriction profile name. |
-| `X-SPE-LanguageMode` | `FullLanguage` or `ConstrainedLanguage`. |
-| `X-SPE-Restriction` | Set on 403 responses when a command is blocked. |
-| `X-SPE-BlockedCommand` | The specific command that was blocked. |
+| `X-Spe-Request-Id` | On every response. The id that the SPE log records as `rid=`. Quote it when you report a problem. |
+| `X-Spe-Duration-Ms` | On every executed script: the time the server spent running it. |
+| `X-Spe-LanguageMode` | On every executed script: `FullLanguage` or `ConstrainedLanguage`. |
+| `X-Spe-Restriction` | On a 403 that SPE raised itself. `policy-blocked`: the script calls a command the [Remoting Policy](security/remoting-policies.md) doesn't allow. `session-not-owned`: the session id belongs to a different caller. |
+| `X-Spe-BlockedCommand`, `X-Spe-Policy` | With `policy-blocked`: the command that was blocked and the policy that blocked it. Only when `Spe.Remoting.DetailedErrors` is `true`. |
+| `X-Spe-AuthFailureReason` | On some 401 responses: why a token was rejected, for example `expired`, `disabled` or `invalid` for a Shared Secret Client. |
+| `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After` | When the Remoting Client is throttled. See [Throttling](security/remoting-clients.md#throttling). |
 
-For configuration details, see:
-- [Restriction Profiles](security/remoting-policies.md) — Profile definitions and features
-- [API Keys](security/remoting-clients.md) — Per-consumer credentials with profile binding
-- [Trusted Scripts](security/remoting-policies.md#removed-before-release) — Allow specific scripts to bypass CLM
-- [Item Path Restrictions](security/remoting-policies.md#removed-before-release) — Control content tree access
+`Spe.Remoting.DetailedErrors` is `false` by default so that a caller probing the endpoint can't learn the allowed commands from error responses. The blocked command and policy name are always written to the SPE log.
 
 ## Troubleshooting
 
+When a request fails, note the `X-Spe-Request-Id` header (`Invoke-RemoteScript -Verbose` prints it as `rid=`) and search the SPE log for `rid=<id>`. The log names the cause even when the response doesn't. See [Logging and Monitoring](security/logging-and-monitoring.md).
+
 ### HTTP 401 Unauthorized
 
-Authentication failures return HTTP 401 with a descriptive message. Common causes:
+Common causes:
 
-- Wrong shared secret or API key
-- JWT audience mismatch
-- Expired or malformed token
-- User not in the remoting authorization list
+- A wrong secret, or an Access Key Id that matches no Shared Secret Client
+- A Remoting Client that is disabled or past its **Expires** date
+- A Remoting Client whose **Impersonated User** is a disabled Sitecore account. The token is accepted, then the request fails with no `X-Spe-AuthFailureReason` and the log shows `action=authRequired`.
+- A token whose audience doesn't match the server URL, or that has expired
+- A user who isn't in the remoting service's `<authorization>` list (see [Web Services](security/web-services.md))
 
-Check the [Logging and Monitoring](security/logging-and-monitoring.md) page for detailed auth event logs.
+The response body says only that authentication failed unless detailed errors are turned on. Use the log.
 
-### HTTP 403 Forbidden (Command Blocked)
+### HTTP 403 Forbidden
 
-A restriction profile is blocking a command. Check the `X-SPE-BlockedCommand` response header to identify which command was blocked and `X-SPE-Profile` for the active profile. Options:
+Check the `X-Spe-Restriction` header:
 
-- Use an alternative command that is not blocked
-- Register the script as a [trusted script](security/remoting-policies.md#removed-before-release)
-- Adjust the profile's command list via [item-based overrides](security/remoting-policies.md#removed-before-release)
+- **`policy-blocked`:** the client's Remoting Policy doesn't allow a command in the script. Every command named anywhere in the script is checked before it runs. Add the command to the policy's **Allowed Commands** or rewrite the script without it. To see which command was blocked, read the `scriptRejectedByPolicy` line in the SPE log, or turn on `Spe.Remoting.DetailedErrors` in a development environment.
+- **`session-not-owned`:** a persistent session id was reused by a different identity. Each caller needs its own session.
+- **No header:** the Remoting Client has no Remoting Policy, the Web API script isn't in the policy's **Approved Scripts**, or the service is disabled. See [Common mistakes](security/remoting-policies.md#common-mistakes).
 
 ### HTTP 429 Too Many Requests
 
-An [API Key](security/remoting-clients.md) rate limit has been exceeded. The `Retry-After` header indicates how long to wait. The `Invoke-RemoteScript` client handles this automatically.
+The Remoting Client's request limit was exceeded. The `Retry-After` header says how many seconds to wait. `Invoke-RemoteScript` retries only when you pass `-MaxRetries`. See [Throttling](security/remoting-clients.md#throttling).
 
 ### FileSystem Provider Error
 

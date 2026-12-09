@@ -10,7 +10,7 @@ Working document, not part of the published book (not listed in `SUMMARY.md`).
 
 Any page that is live on <https://doc.sitecorepowershell.com> stays at its current URL. A page whose feature no longer exists is rewritten in place or reduced to a short page that explains the change and links to its replacement. Pages can be added; published paths in `SUMMARY.md` are not deleted.
 
-A page that exists only on `release/9.0` was never published and can be renamed, merged or removed. As of 2026-12-09 that covers `security/restriction-profiles.md`, `security/api-keys.md`, `security/trusted-scripts.md`, `security/item-path-restrictions.md` and `security/clm-migration.md` (all return 404 in production). G1 (#67) renamed the first two to `remoting-policies.md` and `remoting-clients.md` and removed the next two. `clm-migration.md` is free to relocate or merge in G2.
+A page that exists only on `release/9.0` was never published and can be renamed, merged or removed. As of 2026-12-09 that covers `security/restriction-profiles.md`, `security/api-keys.md`, `security/trusted-scripts.md`, `security/item-path-restrictions.md` and `security/clm-migration.md` (all return 404 in production). G1 (#67) renamed the first two to `remoting-policies.md` and `remoting-clients.md` and removed the next two. G2 (#68) rewrote `clm-migration.md` as `security/remoting-policy-rollout.md` ("Adopting Remoting Policies").
 
 ## Why the 9.0 security pages drifted
 
@@ -64,10 +64,10 @@ Priority: **P1** = the Book currently states something wrong for 9.0.2. **P2** =
 
 **Screenshots needed:** the Remoting Policy item, the Shared Secret Client item, the OAuth Client item, and the Insert options under `Settings/Access`.
 
-### G2 (P1). Pages that depend on restriction profiles
+### G2 (P1). Pages that depend on restriction profiles (done in #68)
 
 - `remoting.md`: the "API Key Authentication" and "Restriction Profiles" sections, plus the response-header table.
-- `security/clm-migration.md`: steps 2, 4 and 5, and the troubleshooting section, are built on profiles, audit/enforce mode and API keys.
+- `security/clm-migration.md`: steps 2, 4 and 5, and the troubleshooting section, are built on profiles, audit/enforce mode and API keys. Rewritten and renamed to `security/remoting-policy-rollout.md` (never published, so the path could change).
 - `security/web-services.md`: the config snippets (around lines 27, 41, 129 and 309) put a `profile="..."` attribute on `<remoting>`. That attribute does not exist in 9.0.2, so readers who copy these snippets get invalid configuration.
 - `security/README.md` and `mcp-server/security.md`: references to restriction profiles.
 - `mcp-server/tools.md` (line 6) and `mcp-server/configuration.md` (lines 12 and 82): "API key" wording. Use Shared Secret Client instead.

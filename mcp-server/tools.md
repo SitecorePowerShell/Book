@@ -3,7 +3,7 @@
 The MCP Server exposes 18 tools organized by category. Each tool is callable by AI agents through the MCP protocol.
 
 {% hint style="warning" %}
-**Authentication:** Use [API key authentication](../remoting.md#authentication) with a dedicated `sitecore\mcp` user for impersonation rather than `sitecore\admin`. See [Security](security.md) for detailed guidance.
+**Authentication:** Connect as a [Shared Secret Client](../security/remoting-clients.md#shared-secret-client) whose Impersonated User is a dedicated `sitecore\mcp` user rather than `sitecore\admin`, and whose [Remoting Policy](../security/remoting-policies.md) allows only the commands the agent needs. See [Security](security.md) for detailed guidance.
 {% endhint %}
 
 ## Connection
