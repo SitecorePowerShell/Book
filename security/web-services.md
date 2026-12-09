@@ -24,7 +24,7 @@ Services are configured in `App_Config\Include\Spe\Spe.config`:
     <services>
       <restfulv1 enabled="false" />
       <restfulv2 enabled="false" />
-      <remoting enabled="false" profile="unrestricted" />
+      <remoting enabled="false" />
       <fileDownload enabled="false" />
       <fileUpload enabled="false" />
       <mediaDownload enabled="false" />
@@ -38,7 +38,7 @@ Services are configured in `App_Config\Include\Spe\Spe.config`:
 ```
 
 {% hint style="info" %}
-The `profile` attribute assigns a [restriction profile](remoting-policies.md) that controls language mode, command access, and item path restrictions for all requests through that service. The profile can be overridden per-request by JWT scope claims or [API Key](remoting-clients.md) configuration. See [Restriction Profiles](remoting-policies.md) for details.
+A service's settings decide whether it answers at all (`enabled`) and which accounts may call it (`<authorization>`). For a [Remoting Client](remoting-clients.md), the account checked against `<authorization>` is the client's **Impersonated User**. What a remote script may then do is set by the client's [Remoting Policy](remoting-policies.md), not by `Spe.config`. Services have no `profile` attribute: that belonged to a pre-release design (see [Removed before release](remoting-policies.md#removed-before-release)).
 {% endhint %}
 
 ## Service Descriptions
@@ -117,16 +117,15 @@ The `profile` attribute assigns a [restriction profile](remoting-policies.md) th
 
 #### Securing Remoting Service
 
-**Enable with HTTPS requirement and restriction profile:**
+**Enable with an HTTPS requirement and role-based authorization:**
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
         <remoting>
           <patch:attribute name="enabled">true</patch:attribute>
-          <patch:attribute name="profile">read-only</patch:attribute>
           <patch:attribute name="requireSecureConnection">true</patch:attribute>
           <authorization>
             <add Permission="Allow" IdentityType="Role" Identity="sitecore\PowerShell Extensions Remoting" />
@@ -176,7 +175,7 @@ The `profile` attribute assigns a [restriction profile](remoting-policies.md) th
 #### Enabling RESTful v2
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -297,16 +296,15 @@ Default configuration - only services needed for Console and ISE:
 
 ### CI/CD Configuration
 
-Enable remoting for build automation, with strict security and a restriction profile:
+Enable remoting for build automation, with strict security. Authorize only the account the pipeline runs as. If the pipeline connects as a [Shared Secret Client](remoting-clients.md#shared-secret-client), that account is the client's **Impersonated User**, and the client's Remoting Policy limits what the pipeline can run:
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
         <remoting>
           <patch:attribute name="enabled">true</patch:attribute>
-          <patch:attribute name="profile">content-editor</patch:attribute>
           <patch:attribute name="requireSecureConnection">true</patch:attribute>
           <authorization>
             <patch:delete />
@@ -329,7 +327,7 @@ Enable remoting for build automation, with strict security and a restriction pro
 Enable RESTful v2 for web API endpoints:
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -347,7 +345,7 @@ Enable RESTful v2 for web API endpoints:
 Enable all remoting capabilities (use with caution):
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -433,7 +431,7 @@ Cross-Origin Resource Sharing (CORS) can be configured per service to allow brow
 CORS is configured within each service node in `Spe.config` using the `<cors>` element:
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -575,8 +573,8 @@ $session = New-ScriptSession -Username "domain\user" -Password "password" -Conne
 
 ## Related Topics
 
-- [Restriction Profiles](remoting-policies.md) - Configure language mode and command restrictions per service
-- [API Keys](remoting-clients.md) - Per-consumer credentials with profile binding and rate limiting
+- [Remoting Policies](remoting-policies.md) - Limit the language mode and commands available to remote callers
+- [Remoting Clients](remoting-clients.md) - Per-consumer credentials with an Impersonated User, a policy and rate limiting
 - [File Upload Restrictions](file-upload-restrictions.md) - Configure allowed file types and paths
 - [IIS Security](iis-security.md) - Additional IIS-level hardening
 - [Remoting](../remoting.md) - Using SPE Remoting features
