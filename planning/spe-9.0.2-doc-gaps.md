@@ -19,7 +19,7 @@ The SPE 9.0 security pages in this book were written on 2026-04-06 against the i
 - reorganized the module item tree under `Settings/Access` and `Settings/Resources` ([#1466](https://github.com/SitecorePowerShell/Console/issues/1466));
 - added OAuth bearer authentication ([#1476](https://github.com/SitecorePowerShell/Console/issues/1476), [#1483](https://github.com/SitecorePowerShell/Console/issues/1483), [#1485](https://github.com/SitecorePowerShell/Console/issues/1485), [#1507](https://github.com/SitecorePowerShell/Console/issues/1507)).
 
-About 80 of the 314 commits landed after the Book's 9.0 pages were written.
+168 of the 314 commits (more than half) were authored after the Book's 9.0 pages were written.
 
 ### What ships in 9.0.2 (from the serialized templates)
 
@@ -57,21 +57,36 @@ Priority: **P1** = the Book currently states something wrong for 9.0.2. **P2** =
 | `security/item-path-restrictions.md` | The feature was removed (#1456). | Short page: removed in the final 9.0, with alternatives (Sitecore item security on the impersonated user, Allowed Commands). |
 
 **Source material:** `docs/remoting-policy-setup.md` (tagged "TODO: Add this content to the SPE Book") and `docs/remoting-policy-commands.md` (allowlist command groups) in the SPE repo.
+
+**Elevation:** the ItemSave elevation gate now also covers the `Settings/Access` subtree (Delegated Access, Remoting Clients, Remoting Policies) (#1480). The how-to steps must mention the elevation prompt, and `security/session-elevation.md` (line 30, "Saving PowerShell script items in Content Editor") needs updating.
+
 **Screenshots needed:** the Remoting Policy item, the Shared Secret Client item, the OAuth Client item, and the Insert options under `Settings/Access`.
 
 ### G2 (P1). Pages that depend on restriction profiles
 
 - `remoting.md`: the "API Key Authentication" and "Restriction Profiles" sections, plus the response-header table.
 - `security/clm-migration.md`: steps 2, 4 and 5, and the troubleshooting section, are built on profiles, audit/enforce mode and API keys.
-- `security/web-services.md`, `security/README.md` and `mcp-server/security.md`: references to restriction profiles.
-- The response headers were renamed from `X-SPE-*` to `X-Spe-*` (`38e3667ed`). `X-Spe-BlockedCommand` and `X-Spe-Policy` are only sent when `Spe.Remoting.DetailedErrors=true`.
+- `security/web-services.md`: the config snippets (around lines 27, 41, 129 and 309) put a `profile="..."` attribute on `<remoting>`. That attribute does not exist in 9.0.2, so readers who copy these snippets get invalid configuration.
+- `security/README.md` and `mcp-server/security.md`: references to restriction profiles.
+- `mcp-server/tools.md` (line 6) and `mcp-server/configuration.md` (lines 12 and 82): "API key" wording. Use Shared Secret Client instead.
+- `security/logging-and-monitoring.md` (lines 125-151): the category table lists `ApiKey` and `Trust`, which no longer exist. It is missing `RemotingClient`, `OAuthBearer`, `JWKS` and `Policy`, and its category count is stale.
+- **Structured errors (`remoting.md`, lines 169-226):** the page documents `exceptionType`, `exceptionMessage`, `scriptStackTrace` and `invocationInfo` as the normal output. By default 9.0.2 returns only the sanitized form: `correlationId`, `errorCategory`, `fullyQualifiedErrorId` and a fixed `message`. The full detail is sent only when `Spe.Remoting.DetailedErrors=true`, and even then `invocationInfo` has a different shape (`scriptLineNumber`, `offsetInLine`, `positionMessage`). Document the sanitized default and the opt-in, and fix the `$err.exceptionMessage` example.
+- **Response headers:** the `X-SPE-*` headers were renamed to `X-Spe-*` (`38e3667ed`), and `X-SPE-Profile` no longer exists. The 9.0.2 set:
+
+  | Header | When sent |
+  | :--- | :--- |
+  | `X-Spe-Restriction` | Request blocked. Includes the value `session-not-owned`. |
+  | `X-Spe-LanguageMode` | Language mode of the session. |
+  | `X-Spe-BlockedCommand`, `X-Spe-Policy` | Only when `Spe.Remoting.DetailedErrors=true`. |
+  | `X-Spe-AuthFailureReason` | Authentication failures. |
 
 ### G3 (P2). OAuth bearer authentication (not documented)
 
 - `App_Config/Include/Spe/Spe.OAuthBearer.config.example` (189 lines): JWKS endpoint, issuers, audiences, and routing to more than one IdP.
 - The `<authenticationProviders hint="list:AddProvider">` element in `Spe.config`. Tokens are dispatched by `alg`: `HS*` goes to the shared secret provider, `RS*`/`ES*` go to OAuth.
 - The OAuth Client item (`AllowedIssuer`, `OAuthClientIds`).
-- `New-ScriptSession -AccessToken` and `-AccessKeyId`. The JWT helpers `New-Jwt`, `ConvertFrom-JwtHeader` and `ConvertFrom-JwtPayload`.
+- `New-ScriptSession -AccessToken` (OAuth). Also new on `New-ScriptSession`: `-AccessKeyId` (Shared Secret Client, sends a `kid` header) and `-Algorithm` (`HS256`, `HS384` or `HS512`).
+- New JWT helpers `ConvertFrom-JwtHeader` and `ConvertFrom-JwtPayload`. `New-Jwt` already existed in 8.0, but now emits `iat` by default (#1451).
 - Hardening: replay cache, strict `at+jwt`, `azp` enforcement, and JWKS refetch rate limiting.
 - **Source material:** `docs/remoting-oauth-quickstart.md` and `docs/remoting-oauth-auth0.md`.
 
@@ -87,9 +102,9 @@ Config snippets for each `Spe.config` setting below, with its default:
 <setting name="Spe.Remoting.MaxScriptBodySize" value="16MB" />
 ```
 
-and under `<authenticationProvider>`: `requireIat` (shipped `false`), `maxTokenLifetimeSeconds`, `clockSkewSeconds`.
+and under `<authenticationProvider>`: `requireIat` (shipped `false`), `maxTokenLifetimeSeconds` (commented out; default 0 = disabled) and `clockSkewSeconds` (commented out; default 30).
 
-- **Breaking changes to call out:** `Invoke-RemoteScriptAsync` was removed (#1414). Setting `AllowQueryStringCredentials` to `false` rejects `?user=&password=` (#1454). Handled errors now return `424` (#1492). The `UseForwardedHeaders` default is planned to flip to `false` in 10.0.
+- **Breaking changes to call out:** `Invoke-RemoteScriptAsync`, `Invoke-GenericMethod` and `New-RunspacedDelegate` were removed from the remoting module (#1414). Setting `AllowQueryStringCredentials` to `false` rejects `?user=&password=` (#1454). Handled errors now return `424` (#1492). The `UseForwardedHeaders` default is planned to flip to `false` in 10.0.
 - **Source material:** `docs/remoting-troubleshooting.md` and `docs/remoting-raw-http.md`.
 
 ### G5 (P2). Remoting long-poll and streams
@@ -104,7 +119,7 @@ There are no reference pages for the SPE remoting module's exported functions: `
 
 ### G7 (P2). ISE page (`interfaces/scripting.md`) is out of date
 
-- **Wrong:** Context and Session are listed under the Home tab. They moved to a dedicated **Context** tab (#1468), which also has the Remoting Policy picker (#1469).
+- **Wrong:** Context, Session and UI Context (Language, User) are listed under the Home tab. They moved to a dedicated **Context** tab (#1468), which also has the Remoting Policy picker (#1469).
 - **Missing:**
   - terminal output with an interactive command line (#1458) and `Clear-Host` (#1459);
   - the completion dropdown (#1512) and a Clear Output button (#1473);
@@ -116,8 +131,9 @@ There are no reference pages for the SPE remoting module's exported functions: `
   - Ctrl+Click / Ctrl+F12 to open the script behind `Import-Function` / `Invoke-Script` (#1478);
   - `Invoke-Script -Path` completion (#1477);
   - the reworked Open Script dropdown (current database by default, `~` searches script bodies, Load more) (#1467);
-  - the resize grip (#1500) and the tab strip spanning both panes side by side.
-- **Snippets:** the prefix changed from `ps-` to `spe-`. 95 `spe-` snippets ship.
+  - the resize grip (#1500) and the tab strip spanning both panes side by side;
+  - typing terminal commands while paused at a breakpoint (#1067). The Debug text (line 22) doesn't mention it.
+- **Snippets:** document the `spe-` snippet prefix (95 snippets ship).
 - **Shortcuts table:** add Ctrl+F12, Ctrl+Click and middle-click.
 - **Screenshots to replace:** `ise-empty.png`, `ise-settings.png`, `ise-plugins.png`, `ise-opendialog.png`. **New:** the Context tab, the Variable Preview sidebar, the progress panel and the session dropdown.
 
@@ -128,7 +144,7 @@ There are no reference pages for the SPE remoting module's exported functions: `
 
 ### G9 (P2). Runner, ListView, Toolbox and interactive jobs
 
-- The Runner shows script output while the script runs, instead of a results popup (#1499).
+- **Breaking (per the release notes):** the Runner shows script output while the script runs, instead of a results popup (#1499).
 - Interactive jobs recover after the browser freezes or discards the tab (#1498). Config snippet:
 
 ```xml
@@ -158,32 +174,45 @@ There are no reference pages for the SPE remoting module's exported functions: `
 
 ### G11 (P2). DialogBuilder (`modules/dialog-builder.md`)
 
-`Add-ImageField`, `Add-GeneralLinkField` and `Show-FieldDebugInfo` are not documented. Also missing: the v3.3.0 `Test-DialogBuilder` checks on image and link values, and scripted picker sources.
+Bring the page up to DialogBuilder v3.3.0:
+
+- `Add-ImageField`, `Add-GeneralLinkField` and `Show-FieldDebugInfo` are not documented.
+- The v3.3.0 `Test-DialogBuilder` checks on image and link values, and scripted picker sources.
+- `-MaxLength` (v3.2.0) and `-Visible` (v3.1.0) are missing.
+- Check the other v3.1.0 per-field parameters (`-Height`, `-Validator`, `-Description`) and the `Values` hashtable on the `Invoke-Dialog` result against the page.
 
 ### G12 (P2). XM Cloud, item tree reorganization and other config
 
 - `Spe.XMCloud.config` sets `Sitecore.Packages.Disabled=true` and hides the Package Generator (#1497).
 - `Spe.IdentityServer.config` adds the site-neutral paths `/sitecore modules/PowerShell` and `/-/script/`, plus a `RequireAuthentication` ignore rule on XM Cloud. Shipping this file is the only change in 9.0.2.
-- New web service `<itemSource>` in `Spe.config` (read-only item source service) and `Spe.DelegatedAccessCacheTtlSeconds` (#1446).
-- Module tree reorganization (#1466): Delegated Access, Policies and Remoting Clients moved under `Settings/Access`; Console Colors, Fonts, Snippets and Remoting Options moved under `Settings/Resources`. The #1466 commit message mentions a "Migrate Module Tree" script, but it is not in the 9.0.2 tag; confirm the upgrade path for existing items before documenting it. `security/delegated-access.md` step 1 needs the new path.
+- New web service `<itemSource>` in `Spe.config` (read-only item source service). It ships **enabled by default** for `sitecore\Sitecore Client Users`, so add it to the service list and environment tables in `security/web-services.md` (around lines 530-541).
+- `Spe.DelegatedAccessCacheTtlSeconds` (default 300) (#1446).
+- **Module tree reorganization (#1466):**
+  - Delegated Access, Policies and Remoting Clients moved under `Settings/Access`.
+  - Console Colors, Fonts, Snippets and Remoting Options moved under `Settings/Resources`.
+  - Per-app settings (Console, Context, Default, ISE, RemoteAutomation) moved from `Settings/*` to `Settings/User Settings/*`.
+  - The #1466 commit message mentions a "Migrate Module Tree" script, but it is not in the 9.0.2 tag. Confirm the upgrade path for existing items before documenting it.
+- **Delegated Access template (#1481):** the `Access Mapping` section was renamed `Runtime`, and `Enabled` moved into a new `Status` section. In `security/delegated-access.md`, step 1 (line 74) gives no location: add the path `Settings/Access/Delegated Access` and replace the 2022 template screenshot (line 78).
 - `security/README.md` "Sitecore XM Cloud" section is a placeholder ("Consult the latest SPE documentation").
 
-### G13 (P3). Release history and upgrade notes
+### G13 (P1). Compatibility matrix, release history and upgrade notes
 
+- **P1, compatibility matrix (`appendix/README.md`):** the "Sitecore 9.3 and older" table marks SPE 9.0 as supported on Sitecore 9.2 and 9.3, but 9.0 requires Sitecore 10.0 or later. Change that row to all "–". The 10.x table has no 10.5 column, although 9.0 was tested on 10.5. Add one.
 - `releases.md` has no 9.0, 9.0.1 or 9.0.2 entries.
 - Add upgrade notes:
   - 9.0 requires Sitecore 10.0+ and .NET Framework 4.8;
   - the classic 9.0 package was missing items (#1516), so 9.0.2 is recommended;
   - 9.0.1 shipped the wrong `Spe.IdentityServer.config`;
   - the 9.0 `.scwdp.zip` files were replaced on 2026-11-06;
-  - items under the module root moved under `Settings/Access` and `Settings/Resources` (#1466).
+  - module items moved under `Settings/Access`, `Settings/Resources` and `Settings/User Settings` (#1466);
+  - breaking changes from the release notes: the .NET 4.8 / Sitecore 8 drop (#1410), the removed remoting functions (#1414), query-string credentials (#1454), `Sitecore.Packages.Disabled` (#1497) and Runner output (#1499).
 
 ### G14 (P3). Contributor guide and leftovers
 
 - `installation/contributor-guide.md` still describes Unicorn. SPE now uses Sitecore Content Serialization (#1411), a Docker stack on Sitecore 10.5, Taskfile build tasks and Playwright UI tests (#1463).
-- 6 `TODO` placeholders remain in `security/logging-and-monitoring.md` (from before 9.0).
+- 4 `TODO` placeholders (lines 316, 346, 352 and 362) remain in `security/logging-and-monitoring.md` (from before 9.0).
 - `community.md` Unicorn section: third-party module, no change needed.
 
 ## Already covered (no action)
 
-These 9.0 items were checked and are documented: CORS (`security/web-services.md`), JSON log format (`security/logging-and-monitoring.md`), JSON output and structured errors (`remoting.md`, apart from the header rename in G2), SearchBuilder, DialogBuilder basics, ISE split orientation, the Ace upgrade, the MCP Server section, and the compatibility matrix (`appendix/README.md`).
+These 9.0 items were checked and are documented: CORS (`security/web-services.md`), JSON log format (`security/logging-and-monitoring.md`), JSON output format (`remoting.md`; structured errors are in G2), SearchBuilder, DialogBuilder basics, ISE split orientation, the Ace upgrade, and the MCP Server section (apart from the wording fixes in G2).
