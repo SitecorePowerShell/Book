@@ -50,6 +50,8 @@ The Sitecore PowerShell Extensions (SPE) is a Sitecore development accelerator t
 - Follow existing documentation structure and style
 - Reference Sitecore API and PowerShell cmdlets accurately
 - Keep security warnings prominent for sensitive features
+- Never remove a page that is publicly available. When a feature is removed or replaced, rewrite the page in place or reduce it to a short note linking to its replacement, and keep its path in `SUMMARY.md`
+- Screenshots: capture from the local Docker stack (`https://spe.dev.local`) on a build matching the documented release. Stage sample items and short example scripts so the feature is shown in use, widen the Content Editor tree pane so item names are readable, and keep the window size consistent across a set
 
 ## Important Notes
 
