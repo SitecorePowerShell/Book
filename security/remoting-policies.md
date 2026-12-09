@@ -1,10 +1,10 @@
 # Remoting Policies
 
 {% hint style="info" %}
-Introduced in SPE 9.0. This page replaces **Restriction Profiles**, which were described for an earlier 9.0 design and did not ship. Remoting Policies are content items, not `Spe.config` entries.
+Introduced in SPE 9.0. Remoting Policies are content items, not `Spe.config` entries.
 {% endhint %}
 
-A Remoting Policy is a permission set for remote callers. It decides which language mode a remote script runs in, which commands an inline script may call, and which Web API scripts a caller may run by name. A policy does nothing on its own: it takes effect when a [Remoting Client](api-keys.md) points at it.
+A Remoting Policy is a permission set for remote callers. It decides which language mode a remote script runs in, which commands an inline script may call, and which Web API scripts a caller may run by name. A policy does nothing on its own: it takes effect when a [Remoting Client](remoting-clients.md) points at it.
 
 {% hint style="warning" %}
 **Policies apply only to requests that authenticate as a Remoting Client.** A remoting request that does not match a Remoting Client runs **unrestricted** in Full Language. This covers username and password authentication, and a JWT signed with the config-level shared secret that carries no Access Key Id. Give every remote consumer its own Remoting Client and policy, and keep the config-level secret for trusted automation only.
@@ -37,7 +37,7 @@ Each policy is an item based on the `Remoting Policy` template. You can group po
 
 ## How a request is checked
 
-1. The caller authenticates as a Remoting Client (see [Remoting Clients](api-keys.md)).
+1. The caller authenticates as a Remoting Client (see [Remoting Clients](remoting-clients.md)).
 2. SPE resolves the client's **Remoting Policy**. If the client has no policy, the request returns 403. If the policy item is missing or isn't a Remoting Policy, SPE applies a deny-all policy (Constrained Language, no commands allowed) and logs an error.
 3. **Inline script** (sent to the remoting endpoint): in Constrained Language, SPE parses the script before it runs and checks every command, including commands inside script blocks and function bodies, against **Allowed Commands**. The first command not on the list rejects the whole script with 403. Dynamic calls such as `& $command` or `Invoke-Expression $text` are also rejected, because SPE can't tell what they would run.
 4. **Web API script** (called by name through `/-/script/v2/`): the script must be listed in **Approved Scripts**, otherwise the request returns 403.
@@ -115,7 +115,7 @@ This example gives a reporting integration read access to content and nothing el
    ```
 
 5. In **Approved Scripts**, select any Web API scripts the integration calls by name. Leave it empty if it only sends inline scripts.
-6. Create a [Shared Secret Client](api-keys.md#step-by-step-a-shared-secret-client) and set its **Remoting Policy** to `ReadOnly-Reporting`.
+6. Create a [Shared Secret Client](remoting-clients.md#step-by-step-a-shared-secret-client) and set its **Remoting Policy** to `ReadOnly-Reporting`.
 
 An inline script such as the following now runs. A script that calls `Remove-Item` or `Set-ItemTemplate` returns 403.
 
@@ -173,11 +173,20 @@ if ($RemotingPolicy.AllowedCommands -contains "Publish-Item") {
 - **Command not allowed:** the inline script returns 403. Add the command to **Allowed Commands**, or turn on `Spe.Remoting.DetailedErrors` in a development environment to see which command was blocked.
 - **Script needs .NET under Constrained Language:** the script fails while running, not with a 403. Rewrite it with cmdlets (for example `New-PSObject` instead of `[PSCustomObject]@{}`), or move the caller to a Full Language policy if you trust it.
 
+## Removed before release
+
+Development builds of SPE 9.0 tried a different design that no released version contains, including 9.0-rc-1. If you configured one of these, here is what replaces it:
+
+| Pre-release feature | In SPE 9.0 and later |
+| :--- | :--- |
+| Restriction profiles (`<restrictionProfiles>` in `Spe.config`, the `profile` attribute on a service) | Remoting Policy items, attached to a [Remoting Client](remoting-clients.md). |
+| `Remoting API Key` items under `Settings/Remoting/API Keys` | [Shared Secret Client](remoting-clients.md#shared-secret-client) items under `Settings/Access/Remoting Clients`. |
+| The Trusted Scripts registry | The policy's **Approved Scripts** field. Approval is set per policy, and an approved script still runs in the policy's language mode. |
+| Item path restrictions (`<itemPathRestrictions>`) | No direct replacement ([#1456](https://github.com/SitecorePowerShell/Console/issues/1456)). Deny the client's **Impersonated User** read access to the subtrees it should not reach, keep **Allowed Commands** short, and leave **Full Language** unchecked so scripts can't switch Sitecore security off through .NET. Deny that user read access to `Settings/Access` too, so a caller can't list other clients. |
+
 ## Related topics
 
-- [Remoting Clients](api-keys.md): the credentials that a policy is attached to
-- [Trusted Scripts](trusted-scripts.md): replaced by **Approved Scripts**
-- [Item Path Restrictions](item-path-restrictions.md): removed, with alternatives
+- [Remoting Clients](remoting-clients.md): the credentials that a policy is attached to
 - [Web Services](web-services.md): enabling the remoting and Web API services
 - [Session Elevation](session-elevation.md): the ItemSave gate that protects `Settings/Access`
 - [Web API](../modules/integration-points/web-api.md): writing scripts that callers run by name

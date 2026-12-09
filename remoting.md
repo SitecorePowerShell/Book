@@ -311,7 +311,7 @@ Invoke-RemoteScript -ScriptBlock {
 Introduced in SPE 9.0.
 {% endhint %}
 
-Remoting endpoints can be secured with [restriction profiles](security/restriction-profiles.md) that control language mode, command access, and content path visibility. When a profile is active, response headers indicate the restriction state:
+Remoting endpoints can be secured with [restriction profiles](security/remoting-policies.md) that control language mode, command access, and content path visibility. When a profile is active, response headers indicate the restriction state:
 
 | Header | Description |
 | :--- | :--- |
@@ -321,10 +321,10 @@ Remoting endpoints can be secured with [restriction profiles](security/restricti
 | `X-SPE-BlockedCommand` | The specific command that was blocked. |
 
 For configuration details, see:
-- [Restriction Profiles](security/restriction-profiles.md) — Profile definitions and features
-- [API Keys](security/api-keys.md) — Per-consumer credentials with profile binding
-- [Trusted Scripts](security/trusted-scripts.md) — Allow specific scripts to bypass CLM
-- [Item Path Restrictions](security/item-path-restrictions.md) — Control content tree access
+- [Restriction Profiles](security/remoting-policies.md) — Profile definitions and features
+- [API Keys](security/remoting-clients.md) — Per-consumer credentials with profile binding
+- [Trusted Scripts](security/remoting-policies.md#removed-before-release) — Allow specific scripts to bypass CLM
+- [Item Path Restrictions](security/remoting-policies.md#removed-before-release) — Control content tree access
 
 ## Troubleshooting
 
@@ -344,12 +344,12 @@ Check the [Logging and Monitoring](security/logging-and-monitoring.md) page for 
 A restriction profile is blocking a command. Check the `X-SPE-BlockedCommand` response header to identify which command was blocked and `X-SPE-Profile` for the active profile. Options:
 
 - Use an alternative command that is not blocked
-- Register the script as a [trusted script](security/trusted-scripts.md)
-- Adjust the profile's command list via [item-based overrides](security/restriction-profiles.md#item-based-overrides)
+- Register the script as a [trusted script](security/remoting-policies.md#removed-before-release)
+- Adjust the profile's command list via [item-based overrides](security/remoting-policies.md#item-based-overrides)
 
 ### HTTP 429 Too Many Requests
 
-An [API Key](security/api-keys.md) rate limit has been exceeded. The `Retry-After` header indicates how long to wait. The `Invoke-RemoteScript` client handles this automatically.
+An [API Key](security/remoting-clients.md) rate limit has been exceeded. The `Retry-After` header indicates how long to wait. The `Invoke-RemoteScript` client handles this automatically.
 
 ### FileSystem Provider Error
 
