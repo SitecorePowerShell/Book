@@ -27,7 +27,7 @@ Entry points where scripts enter Sitecore through built-in interfaces.
 **Built-in Gates:**
 - **Console** - PowerShell Console application
 - **ISE** - Integrated Scripting Environment
-- **ItemSave** - Creating, viewing and saving protected items in Content Editor: PowerShell script items, and the items under `/sitecore/system/Modules/PowerShell/Settings/Access` (Delegated Access, [Remoting Clients](api-keys.md) and [Remoting Policies](restriction-profiles.md))
+- **ItemSave** - Creating, viewing and saving protected items in Content Editor: PowerShell script items, and the items under `/sitecore/system/Modules/PowerShell/Settings/Access` (Delegated Access, [Remoting Clients](remoting-clients.md) and [Remoting Policies](remoting-policies.md))
 
 Each gate can reference a token that controls its elevation requirements.
 

@@ -8,7 +8,9 @@ Working document, not part of the published book (not listed in `SUMMARY.md`).
 
 ## Ground rule: no published page is removed
 
-Any page that is publicly available stays at its current URL. A page whose feature no longer exists is rewritten in place or reduced to a short page that explains the change and links to its replacement. Pages can be added; existing paths in `SUMMARY.md` are not deleted.
+Any page that is live on https://doc.sitecorepowershell.com stays at its current URL. A page whose feature no longer exists is rewritten in place or reduced to a short page that explains the change and links to its replacement. Pages can be added; published paths in `SUMMARY.md` are not deleted.
+
+A page that exists only on `release/9.0` was never published and can be renamed, merged or removed. As of 2026-12-09 that covers `security/restriction-profiles.md`, `security/api-keys.md`, `security/trusted-scripts.md`, `security/item-path-restrictions.md` and `security/clm-migration.md` (all return 404 in production). G1 (#67) renamed the first two to `remoting-policies.md` and `remoting-clients.md` and removed the next two. `clm-migration.md` is free to relocate or merge in G2.
 
 ## Why the 9.0 security pages drifted
 

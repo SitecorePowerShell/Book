@@ -1,10 +1,10 @@
 # Remoting Clients
 
 {% hint style="info" %}
-Introduced in SPE 9.0. This page replaces **API Keys**, which were described for an earlier 9.0 design. The `Remoting API Key` template and the `Settings/Remoting/API Keys` folder do not exist in the released module.
+Introduced in SPE 9.0.
 {% endhint %}
 
-A Remoting Client is a credential for one remote consumer: a reporting job, a CI pipeline, or an MCP server. Each client says who the caller runs as, which [Remoting Policy](restriction-profiles.md) limits what it can do, and how many requests it may make. Give every consumer its own client so you can throttle, expire or revoke it without touching anyone else.
+A Remoting Client is a credential for one remote consumer: a reporting job, a CI pipeline, or an MCP server. Each client says who the caller runs as, which [Remoting Policy](remoting-policies.md) limits what it can do, and how many requests it may make. Give every consumer its own client so you can throttle, expire or revoke it without touching anyone else.
 
 SPE ships two kinds of client:
 
@@ -14,7 +14,7 @@ SPE ships two kinds of client:
 | **OAuth Client** | A bearer token issued by an identity provider, such as Sitecore Identity Server, Auth0, Entra ID or Keycloak. |
 
 {% hint style="warning" %}
-**A client without a Remoting Policy can't run anything.** The caller authenticates, then every request returns 403. Requests that don't match any Remoting Client (username and password, or the config-level shared secret without an Access Key Id) bypass policies entirely and run unrestricted. See [Remoting Policies](restriction-profiles.md).
+**A client without a Remoting Policy can't run anything.** The caller authenticates, then every request returns 403. Requests that don't match any Remoting Client (username and password, or the config-level shared secret without an Access Key Id) bypass policies entirely and run unrestricted. See [Remoting Policies](remoting-policies.md).
 {% endhint %}
 
 ## Where clients live
@@ -38,7 +38,7 @@ Right-click the `Remoting Clients` folder and choose **Insert > Shared Secret Cl
 | **Enabled** | Unchecked: requests using this client are rejected with 401. Use it to revoke access without deleting the item. |
 | **Expires** | Optional. After this date and time, requests using this client are rejected with 401. Leave empty for no expiry. |
 | **Impersonated User** | Required. The Sitecore user that scripts run as, for example `sitecore\spe-reporting`. The user's item security applies, so a script can only read and change what this user can. A client without one returns 403. |
-| **Remoting Policy** | Required. The [Remoting Policy](restriction-profiles.md) that limits the caller. |
+| **Remoting Policy** | Required. The [Remoting Policy](remoting-policies.md) that limits the caller. |
 | **Request Limit** | Optional. The number of requests allowed in one throttle window. |
 | **Throttle Window** | Optional. The window length in seconds. Throttling is on only when both **Request Limit** and **Throttle Window** are set. |
 | **Throttle Action** | `Block` (default) rejects requests over the limit with 429. `Bypass` lets them through and logs that the limit was exceeded. |
@@ -60,7 +60,7 @@ The insert dialog shows the generated Access Key Id and Shared Secret, and an al
 
 ### Step by step: a Shared Secret Client
 
-1. Create the [Remoting Policy](restriction-profiles.md#step-by-step-a-read-only-reporting-policy) the consumer needs, if it doesn't exist yet.
+1. Create the [Remoting Policy](remoting-policies.md#step-by-step-a-read-only-reporting-policy) the consumer needs, if it doesn't exist yet.
 2. In the Content Editor, go to `/sitecore/system/Modules/PowerShell/Settings/Access/Remoting Clients/` and elevate the session when prompted.
 3. Right-click **Remoting Clients** and choose **Insert > Shared Secret Client**. Name it after the consumer, for example `Reporting-Dashboard`.
 4. Copy the generated **Access Key Id** and **Shared Secret**.
@@ -147,7 +147,7 @@ SPE caches Remoting Clients and Remoting Policies for `Spe.AuthorizationCacheExp
 
 ## Related topics
 
-- [Remoting Policies](restriction-profiles.md): what a client is allowed to run
+- [Remoting Policies](remoting-policies.md): what a client is allowed to run
 - [Remoting](../remoting.md): the remoting module and its cmdlets
 - [Web Services](web-services.md): enabling the remoting service
 - [Session Elevation](session-elevation.md): the ItemSave gate that protects `Settings/Access`
