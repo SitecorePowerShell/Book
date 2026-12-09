@@ -97,14 +97,14 @@ SPE uses a standardized structured log format across all messages. You can choos
 
 **Example:**
 
-```
-AUDIT (sitecore\admin) [Remoting] action=scriptStarting user=sitecore\admin ip=127.0.0.1 session=abc123 scriptHash=def456
+```text
+AUDIT (sitecore\admin) [Remoting] action=scriptStarting user=sitecore\admin ip=127.0.0.1 sessionId=2be22058-519d-4000-91b8-fcfbdd0fa82a sessionMode=persistent scriptHash=d2871b68f00aff1b clientSession=none rid=e908dcb1
 ```
 
 ### JSON Format
 
 ```json
-{"type":"Remoting","action":"scriptStarting","user":"sitecore\\admin","ip":"127.0.0.1","session":"abc123","scriptHash":"def456","auditUser":"sitecore\\admin"}
+{"type":"Remoting","action":"scriptStarting","user":"sitecore\\admin","ip":"127.0.0.1","sessionId":"2be22058-519d-4000-91b8-fcfbdd0fa82a","sessionMode":"persistent","scriptHash":"d2871b68f00aff1b","clientSession":"none","rid":"e908dcb1","level":"audit"}
 ```
 
 ### Configuration
@@ -137,7 +137,7 @@ All log messages follow the structured format with one of 29 categories. Securit
 | `Approval` | A Web API script run under a policy's Approved Scripts |
 | `Auth` | Shared secret token checks, such as a rejected algorithm or a missing `iat` claim |
 | `AuthConfig` | Authentication configuration warnings at startup |
-| `JWT` | JWT claim validation: expiry, not-before, lifetime, audience and issuer |
+| `JWT` | JWT validation: signature, token type, and the expiry, not-before, lifetime, audience and issuer claims |
 | `OAuthBearer` | OAuth bearer token validation for [OAuth Clients](remoting-clients.md#oauth-client) |
 | `JWKS` | Fetching an identity provider's signing keys |
 | `Security` | Authorization checks and access control |
@@ -182,7 +182,7 @@ This is critical for audit trails showing privilege escalation — the log inclu
 ### Web Service Calls
 
 ```
-AUDIT (sitecore\admin) [Remoting] action=requestReceived ip=10.0.0.27 service=remoting
+AUDIT (extranet\Anonymous) [Remoting] action=requestReceived service=remoting endpoint=script ip=10.0.0.27 sessionId=2be22058-519d-4000-91b8-fcfbdd0fa82a rid=ceac49d1
 AUDIT (sitecore\author) [Remoting] action=userUnauthorized service=mediaUpload ip=10.0.0.27 user=sitecore\author rid=7c1e09d2
 ```
 
@@ -241,7 +241,8 @@ Get-Content "$SitecoreLogFolder\SPE.log.20251201.txt" | Where-Object { $_ -match
 
 ```powershell
 # Watch for authentication failures
-Get-Content "$SitecoreLogFolder\SPE.log.20251201.txt" | Where-Object { $_ -match "action=authFailed" }
+Get-Content "$SitecoreLogFolder\SPE.log.20251201.txt" |
+    Where-Object { $_ -match "action=(authRejected|authFailed|bearerAuthFailed|bearerAuthError|userUnauthorized|credentialRejected|authRequired)" }
 ```
 
 ```powershell
@@ -256,14 +257,16 @@ Get-Content "$SitecoreLogFolder\SPE.log.20251201.txt" | Where-Object { $_ -match
 ```powershell
 $logPath = "$SitecoreLogFolder\SPE.log.20251201.txt"
 $failedAuth = Get-Content $logPath |
-    Where-Object { $_ -match "action=authFailed" }
+    Where-Object { $_ -match "action=(authRejected|bearerAuthFailed|bearerAuthError|userUnauthorized|credentialRejected|authRequired)" }
 
 $failedAuth | ForEach-Object {
-    if ($_ -match "(?<time>\d{2}:\d{2}:\d{2}).*ip=(?<ip>[\d\.]+).*reason=""(?<reason>[^""]+)""") {
+    if ($_ -match "(?<time>\d{2}:\d{2}:\d{2}).*action=(?<action>\S+)") {
         [PSCustomObject]@{
             Timestamp = $matches["time"]
-            IP = $matches["ip"]
-            Reason = $matches["reason"]
+            Action    = $matches["action"]
+            IP        = $(if ($_ -match " ip=(\S+)") { $matches[1] })
+            User      = $(if ($_ -match " user=(\S+)") { $matches[1] })
+            RequestId = $(if ($_ -match " rid=(\S+)") { $matches[1] })
         }
     }
 }
@@ -294,7 +297,7 @@ $delegated | ForEach-Object {
 ```powershell
 $logPath = "$SitecoreLogFolder\SPE.log.20251201.txt"
 Get-Content $logPath |
-    Where-Object { $_ -match "action=authFailed|action=accessDenied" } |
+    Where-Object { $_ -match "action=(authRejected|bearerAuthFailed|userUnauthorized|credentialRejected|accessDenied)" } |
     ForEach-Object {
         Write-Host $_ -ForegroundColor Red -BackgroundColor White
     }

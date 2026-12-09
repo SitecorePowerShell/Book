@@ -120,7 +120,7 @@ A service's settings decide whether it answers at all (`enabled`) and which acco
 **Enable with an HTTPS requirement and role-based authorization:**
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -175,7 +175,7 @@ A service's settings decide whether it answers at all (`enabled`) and which acco
 #### Enabling RESTful v2
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -299,7 +299,7 @@ Default configuration - only services needed for Console and ISE:
 Enable remoting for build automation, with strict security. Authorize only the account the pipeline runs as. If the pipeline connects as a [Shared Secret Client](remoting-clients.md#shared-secret-client), that account is the client's **Impersonated User**, and the client's Remoting Policy limits what the pipeline can run:
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -327,7 +327,7 @@ Enable remoting for build automation, with strict security. Authorize only the a
 Enable RESTful v2 for web API endpoints:
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -345,7 +345,7 @@ Enable RESTful v2 for web API endpoints:
 Enable all remoting capabilities (use with caution):
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>
@@ -431,7 +431,7 @@ Cross-Origin Resource Sharing (CORS) can be configured per service to allow brow
 CORS is configured within each service node in `Spe.config` using the `<cors>` element:
 
 ```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
+<configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
   <sitecore>
     <powershell>
       <services>

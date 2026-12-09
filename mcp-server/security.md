@@ -119,7 +119,7 @@ Each layer operates independently. Even if one layer is bypassed, the others pro
 
 - **Start with `read-only`** and relax to `filtered` only when needed
 - **Create a dedicated service account** (`sitecore\mcp`) with minimal Sitecore permissions
-- **Connect as a Shared Secret Client** with its own Remoting Policy rather than with the config-level shared secret, which runs unrestricted
+- **Connect as a Shared Secret Client** with its own Remoting Policy. With the config-level shared secret there is no policy: the MCP Server refuses scripts unless `Spe.Security.RequireServerPolicy` is `false`, and then they run unrestricted on the server
 - **Enable obfuscation checks** in `filtered` mode
 - **Review audit logs** regularly — see [Configuration](configuration.md) for audit settings
 - **Never expose the MCP Server** on the public internet without additional network-level security
