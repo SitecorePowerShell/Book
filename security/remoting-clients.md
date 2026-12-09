@@ -14,7 +14,7 @@ SPE ships two kinds of client:
 | **OAuth Client** | A bearer token issued by an identity provider, such as Sitecore Identity Server, Auth0, Entra ID or Keycloak. |
 
 {% hint style="warning" %}
-**A client without a Remoting Policy can't run anything.** The caller authenticates, then every request returns 403. Requests that don't match any Remoting Client (username and password, or the config-level shared secret without an Access Key Id) bypass policies entirely and run unrestricted. See [Remoting Policies](remoting-policies.md).
+**A client without a Remoting Policy can't run any script.** The caller authenticates, then every script request returns 403. A policy limits scripts only; the file, media and item source services are limited by `Spe.config` and the Impersonated User's item security. Requests that don't match any Remoting Client (username and password, or the config-level shared secret without an Access Key Id) bypass policies entirely and run unrestricted. See [Remoting Policies](remoting-policies.md).
 {% endhint %}
 
 ## Where clients live
@@ -23,9 +23,11 @@ SPE ships two kinds of client:
 /sitecore/system/Modules/PowerShell/Settings/Access/Remoting Clients/
 ```
 
-Right-click the `Remoting Clients` folder and choose **Insert > Shared Secret Client** or **Insert > OAuth Client**. Right-click an existing client and choose **Edit Remoting Client** to change it.
+Right-click the `Remoting Clients` folder and choose **Insert > Shared Secret Client** or **Insert > OAuth Client**, or use the **Insert** gallery on the **Home** ribbon. Right-click an existing client and choose **Edit Remoting Client** to change it. Use **Insert > Remoting Clients Folder** to group clients.
 
-![Insert options on the Remoting Clients folder: Shared Secret Client and OAuth Client](../.gitbook/assets/security-remoting-access-insert-options.png)
+Keep client names unique across the whole `Remoting Clients` tree, subfolders included. SPE tracks request limits by client name, so two clients with the same name share one throttle count.
+
+![The Insert gallery on the Home ribbon for the Remoting Clients folder: OAuth Client, Shared Secret Client and Remoting Clients Folder](../.gitbook/assets/security-remoting-access-insert-options.png)
 
 {% hint style="info" %}
 `Settings/Access` is protected by the **ItemSave** [session elevation](session-elevation.md) gate. Content Editor hides the client fields and asks you to elevate before you can create, view or save a client.
@@ -35,7 +37,7 @@ Right-click the `Remoting Clients` folder and choose **Insert > Shared Secret Cl
 
 | Field | Description |
 | :--- | :--- |
-| **Enabled** | Unchecked: requests using this client are rejected with 401. Use it to revoke access without deleting the item. |
+| **Enabled** | Labeled **Enable the Remoting Client** in the Content Editor. Unchecked: requests using this client are rejected with 401. Use it to revoke access without deleting the item. |
 | **Expires** | Optional. After this date and time, requests using this client are rejected with 401. Leave empty for no expiry. |
 | **Impersonated User** | Required. The Sitecore user that scripts run as, for example `sitecore\spe-reporting`. The user's item security applies, so a script can only read and change what this user can. A client without one returns 403. |
 | **Remoting Policy** | Required. The [Remoting Policy](remoting-policies.md) that limits the caller. |
@@ -61,7 +63,7 @@ The **Authentication** tab of the insert dialog shows the generated Access Key I
 ![The Authentication tab of Create Shared Secret Client, with the generated Access Key Id and Shared Secret](../.gitbook/assets/security-remoting-shared-secret-dialog.png)
 
 {% hint style="warning" %}
-The Content Editor shows the **Shared Secret** field in plain text to anyone who can open the item. Keep `Settings/Access` behind [session elevation](session-elevation.md) and restrict read access to it.
+The Content Editor shows the **Shared Secret** field in plain text to anyone who opens the item in an elevated session. Keep the **ItemSave** [session elevation](session-elevation.md) token at `Password` (the default) in every shared environment, and restrict read access to `Settings/Access`.
 {% endhint %}
 
 ### Step by step: a Shared Secret Client
@@ -116,15 +118,15 @@ $session = New-ScriptSession -ConnectionUri "https://spe.dev.local" -AccessToken
 
 SPE refuses to save a client that would make authentication ambiguous or too broad:
 
-- A Shared Secret Client whose **Access Key Id** is already used by another client.
-- An OAuth Client whose **OAuth Client Ids** contains a wildcard (`*` or `?`), an id shorter than 8 characters, or a placeholder word such as `admin`, `test`, `client` or `default`.
-- An OAuth Client that claims an issuer and client id pair already registered to another OAuth Client.
+- A Shared Secret Client whose **Access Key Id** is already used by another client in the same folder or its subfolders.
+- An OAuth Client whose **OAuth Client Ids** contains a wildcard (`*` or `?`), an id shorter than 8 characters, or a placeholder word such as `administrator` or `undefined`.
+- An OAuth Client that claims an issuer and client id pair already registered to another OAuth Client in the same folder or its subfolders.
 
-The Content Editor shows the reason and the item is not saved.
+The Content Editor shows the reason and the item is not saved. The duplicate checks don't look across sibling folders; a duplicate there only produces a warning in the log when SPE loads the clients.
 
 ## Throttling
 
-When a client has a request limit, remoting responses include:
+When a client has throttling on (both **Request Limit** and **Throttle Window** set), remoting responses include:
 
 | Header | Description |
 | :--- | :--- |
@@ -139,11 +141,11 @@ When a client has a request limit, remoting responses include:
 
 A rejected Shared Secret Client returns 401 with an `X-Spe-AuthFailureReason` header: `expired`, `disabled` or `invalid`. `invalid` covers an unknown Access Key Id and a wrong signature.
 
-If duplicates get in another way, for example through serialized items, SPE logs a warning when it loads the clients. It also warns about an enabled client with no **Impersonated User**, and a client whose **Remoting Policy** item was deleted. A client pointing at a deleted policy gets a deny-all policy until you fix the field.
+If duplicates get in another way, for example in sibling folders or through serialized items, SPE logs a warning when it loads the clients. It also warns about an enabled client with no **Impersonated User**, and a client whose **Remoting Policy** item was deleted. A client pointing at a deleted policy gets a deny-all policy until you fix the field.
 
 ## Caching
 
-SPE caches Remoting Clients and Remoting Policies for `Spe.AuthorizationCacheExpirationSecs` seconds (10 by default) and clears the cache when an item under `Settings/Access` is saved or deleted.
+SPE caches Remoting Clients and Remoting Policies for `Spe.AuthorizationCacheExpirationSecs` seconds (10 by default). Saving a Remoting Client or Remoting Policy clears the cache at once. Deleting one takes effect only when the cache expires, so to revoke a client immediately, uncheck **Enabled** and save it.
 
 ## Security considerations
 
