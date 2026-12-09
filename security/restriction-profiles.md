@@ -1,137 +1,183 @@
-# Restriction Profiles
+# Remoting Policies
 
 {% hint style="info" %}
-Introduced in SPE 9.0.
+Introduced in SPE 9.0. This page replaces **Restriction Profiles**, which were described for an earlier 9.0 design and did not ship. Remoting Policies are content items, not `Spe.config` entries.
 {% endhint %}
 
-Restriction profiles provide tiered security for SPE remoting endpoints. Each profile defines what a remote session can do — which PowerShell language features are available, which commands can run, which modules can load, and which Sitecore content paths are accessible.
+A Remoting Policy is a permission set for remote callers. It decides which language mode a remote script runs in, which commands an inline script may call, and which Web API scripts a caller may run by name. A policy does nothing on its own: it takes effect when a [Remoting Client](api-keys.md) points at it.
 
 {% hint style="warning" %}
-Restriction profiles apply only to remoting endpoints. The ISE, Console, and other SPE integration points are not affected.
+**Policies apply only to requests that authenticate as a Remoting Client.** A remoting request that does not match a Remoting Client runs **unrestricted** in Full Language. This covers username and password authentication, and a JWT signed with the config-level shared secret that carries no Access Key Id. Give every remote consumer its own Remoting Client and policy, and keep the config-level secret for trusted automation only.
 {% endhint %}
 
-## Built-in Profiles
+Policies don't affect the ISE, the Console, or any other SPE interface used inside Sitecore.
 
-SPE ships with four predefined profiles:
+## Where policies live
 
-| Profile | Language Mode | Command Mode | Use Case |
-| :--- | :--- | :--- | :--- |
-| `unrestricted` | FullLanguage | No restrictions | Default — backwards compatible, full access |
-| `read-only` | ConstrainedLanguage | Blocklist | Reporting, dashboards, read-only integrations |
-| `read-only-strict` | ConstrainedLanguage | Allowlist (strict) | Untrusted consumers with minimal access |
-| `content-editor` | ConstrainedLanguage | Allowlist | Content management APIs with scoped paths |
-
-## Profile Features
-
-### Language Mode
-
-Profiles set the PowerShell language mode for the remote session:
-
-- **FullLanguage** — No restrictions. All PowerShell features available including .NET type access and method calls.
-- **ConstrainedLanguage** — Blocks arbitrary .NET type access, dynamic method calls, and `[PSCustomObject]@{}` construction syntax. Use `New-PSObject` as a CLM-safe alternative.
-
-### Command Restrictions
-
-| Mode | Behavior |
-| :--- | :--- |
-| **Blocklist** | All commands allowed except those explicitly blocked. Use when most commands are safe. |
-| **Allowlist** | All commands blocked except those explicitly allowed. Use for maximum restriction. |
-
-### Module Restrictions
-
-Control which PowerShell modules can be loaded in remote sessions. Configure autoload preferences (`None` or `All`) per profile.
-
-### Item Path Restrictions
-
-Control which Sitecore content paths are accessible. See [Item Path Restrictions](item-path-restrictions.md) for details.
-
-### Audit Level
-
-| Level | Description |
-| :--- | :--- |
-| `None` | No audit logging. |
-| `Violations` | Log only blocked operations. |
-| `Standard` | Log violations and key operations. |
-| `Full` | Log all operations for complete audit trail. |
-
-### Enforcement Mode
-
-| Mode | Description |
-| :--- | :--- |
-| `Enforce` | Block violations and return errors. |
-| `Audit` | Log violations but allow execution. Use for dry-run rollout. |
-
-## Profile Resolution Order
-
-When a remoting request arrives, the active profile is determined by:
-
-1. **JWT `scope` claim** — highest precedence
-2. **API Key item profile** — if API key authentication is used
-3. **Service-level profile** — from the `profile` attribute in `Spe.config`
-4. **`unrestricted`** — default fallback
-
-Unknown profile names resolve to **DenyAll** (fail closed).
-
-## Configuration
-
-Profiles are defined in `Spe.config` under `<restrictionProfiles>`. Assign a profile to a service using the `profile` attribute:
-
-```xml
-<configuration xmlns:patch="https://www.sitecore.net/xmlconfig/">
-  <sitecore>
-    <powershell>
-      <services>
-        <remoting>
-          <patch:attribute name="enabled">true</patch:attribute>
-          <patch:attribute name="profile">read-only</patch:attribute>
-        </remoting>
-      </services>
-    </powershell>
-  </sitecore>
-</configuration>
+```text
+/sitecore/system/Modules/PowerShell/Settings/Access/Policies/
 ```
 
-## Item-Based Overrides
+Each policy is an item based on the `Remoting Policy` template. You can group policies in subfolders. Policies are looked up by **item name**, so keep names unique across the whole `Policies` tree.
 
-Config-defined profiles can be extended through Sitecore content items at:
+![The Policies folder with a ReadOnly-Reporting Remoting Policy selected](../.gitbook/assets/security-remoting-policy-item.png)
 
-```
-/sitecore/system/Modules/PowerShell/Settings/Remoting/Restriction Profiles/
-```
+## Policy fields
 
-Override items use the `Restriction Profile` template and support nested folders for organization.
+| Field | Section | Description |
+| :--- | :--- | :--- |
+| **Full Language** | General | Unchecked (default): scripts run in Constrained Language, non-core .NET types are blocked, and **Allowed Commands** is enforced. Checked: scripts run in Full Language and can reach any .NET type. |
+| **Audit Level** | General | `None`, `Violations`, `Standard` or `Full`. Empty means `Violations`. See [Audit level](#audit-level). |
+| **Allowed Commands** | Inline Remoting | Commands an inline script may call, one per line. Enforced only when **Full Language** is unchecked. |
+| **Approved Scripts** | Web API | Web API scripts a caller may run by name through the `/-/script/v2/` endpoint. A Web API script not listed here returns 403. |
 
-| Field | Description |
+{% hint style="danger" %}
+**Full Language turns off Allowed Commands.** In Full Language a script can call .NET directly (for example `[System.IO.File]::Delete()`), so a command list cannot contain it and SPE ignores the list. Use Full Language only for callers you would trust with unrestricted code on the server.
+{% endhint %}
+
+## How a request is checked
+
+1. The caller authenticates as a Remoting Client (see [Remoting Clients](api-keys.md)).
+2. SPE resolves the client's **Remoting Policy**. If the client has no policy, the request returns 403. If the policy item is missing or isn't a Remoting Policy, SPE applies a deny-all policy (Constrained Language, no commands allowed) and logs an error.
+3. **Inline script** (sent to the remoting endpoint): in Constrained Language, SPE parses the script before it runs and checks every command, including commands inside script blocks and function bodies, against **Allowed Commands**. The first command not on the list rejects the whole script with 403. Dynamic calls such as `& $command` or `Invoke-Expression $text` are also rejected, because SPE can't tell what they would run.
+4. **Web API script** (called by name through `/-/script/v2/`): the script must be listed in **Approved Scripts**, otherwise the request returns 403.
+5. The script runs in the policy's language mode. This applies to approved Web API scripts too: an approved script that needs .NET access only works under a Full Language policy.
+
+### Commands that are always allowed
+
+Every Constrained Language policy also allows these output commands without listing them: `Write-Output`, `Write-Host`, `Write-Information`, `Write-Verbose`, `Write-Debug`, `Write-Warning`, `Write-Error`, `Write-Progress`, `Out-Default`, `Out-Null`, `Out-String` and `ConvertTo-Json`. An empty **Allowed Commands** list therefore allows output and nothing else.
+
+### Commands that defeat the list
+
+{% hint style="danger" %}
+Don't add these to **Allowed Commands** in a Constrained Language policy. Each one lets a script run code that the list never checked.
+
+- `Invoke-Expression`: runs a string as code at run time.
+- `Invoke-Command`: can run script files or reach other machines.
+- `Start-Process`: starts programs outside PowerShell.
+- `Import-Module`: loads commands that nobody reviewed.
+- `Set-Alias` and `New-Alias`: can point an allowed name such as `Get-Item` at `Remove-Item`.
+- `Add-Type`: compiles .NET code. Constrained Language blocks it, but its presence means the policy is misconfigured.
+- `Update-TypeData` and `Update-FormatData`: change type behavior in ways the check does not model.
+
+SPE still saves a policy that lists one of these commands, and logs a warning (`action=dangerousCommandOnAllowlist`) so the setting shows up in an audit.
+
+Treat the **Script Execution** group (below) the same way. `Invoke-Script`, `Import-Function`, `Start-ScriptSession`, `Start-TaskSchedule`, `Invoke-Workflow` and `Invoke-SqlCommand` all run code that the command list never sees.
+{% endhint %}
+
+## Creating and editing a policy
+
+Policies have their own dialogs. Right-click the `Policies` folder and choose **Insert > Remoting Policy** to open **Create Remoting Policy**. Right-click an existing policy and choose **Edit Remoting Policy** to change it.
+
+![Insert options under Settings/Access: Remoting Policy on the Policies folder](../.gitbook/assets/security-remoting-access-insert-options.png)
+
+The dialog sets the language mode and audit level, and offers the allowed commands in groups so you can add a related set in one step. Groups prefixed `Inert:` only read; groups prefixed `State Change:` modify content, security or system state.
+
+| Group | Commands |
 | :--- | :--- |
-| `Enabled` | Activate or deactivate this override. |
-| `BaseProfile` | The config-defined profile to extend. |
-| `AdditionalBlockedCommands` | Commands to add to the blocklist. |
-| `AdditionalAllowedCommands` | Commands to add to the allowlist. |
-| `AdditionalBlockedPaths` | Sitecore paths to block (Treelist). |
-| `AdditionalAllowedPaths` | Sitecore paths to allow (Treelist). |
-| `AuditLevelOverride` | Override the audit level for this profile. |
+| Inert: Item Discovery and Inspection | `Find-Item`, `Get-ChildItem`, `Get-Item`, `Get-ItemClone`, `Get-ItemCloneNotification`, `Get-ItemField`, `Get-ItemReference`, `Get-ItemReferrer`, `Get-ItemTemplate`, `Get-ItemWorkflowEvent`, `Get-LockedChildItem`, `Initialize-Item`, `Test-BaseTemplate` |
+| Inert: Presentation and Layout | `Get-Layout`, `Get-LayoutDevice`, `Get-PlaceholderSetting`, `Get-Preset`, `Get-Rendering`, `Get-RenderingParameter` |
+| Inert: System and Security Audit | `Get-Archive`, `Get-ArchiveItem`, `Get-Cache`, `Get-Database`, `Get-Domain`, `Get-ItemAcl`, `Get-Package`, `Get-PackageItem`, `Get-Role`, `Get-RoleMember`, `Get-ScriptSession`, `Get-SearchIndex`, `Get-Session`, `Get-SitecoreJob`, `Get-SpeModule`, `Get-SpeModuleFeatureRoot`, `Get-TaskSchedule`, `Get-UpdatePackageDiff`, `Get-User`, `Get-UserAgent`, `Test-Account`, `Test-ItemAcl`, `Test-Rule` |
+| Inert: Search | `Add-DateRangeFilter`, `Add-FieldContains`, `Add-FieldEquals`, `Add-SearchFilter`, `Add-SearchFilterGroup`, `Add-TemplateFilter`, `Get-SearchFilter`, `Get-SearchIndexField`, `Invoke-Search`, `New-SearchBuilder`, `New-SearchFilterGroup`, `New-SearchPredicate`, `Reset-SearchBuilder` |
+| Inert: Data Transformation | `Compare-Object`, `ConvertFrom-CliXml`, `ConvertFrom-Csv`, `ConvertFrom-Json`, `ConvertTo-CliXml`, `ConvertTo-Csv`, `ConvertTo-Json`, `ConvertTo-Xml`, `ForEach-Object`, `Format-Custom`, `Format-List`, `Format-Table`, `Format-Wide`, `Group-Object`, `Measure-Object`, `New-PSObject`, `Select-Object`, `Sort-Object`, `Where-Object` |
+| Inert: Output and Diagnostics | `Out-Null`, `Out-String`, `Resolve-Error`, `Write-Debug`, `Write-Error`, `Write-Host`, `Write-Log`, `Write-Output`, `Write-Verbose`, `Write-Warning` |
+| Inert: Variables and Utilities | `Compress-Archive`, `Expand-Archive`, `Get-Content`, `Get-Date`, `Get-Member`, `Get-Random`, `Get-Variable`, `New-Object`, `New-UsingBlock`, `Resolve-Path`, `Set-Variable`, `Start-Sleep`, `Test-Path` |
+| State Change: Content and Structure | `Add-BaseTemplate`, `Add-ItemVersion`, `Clear-Archive`, `Copy-Item`, `Expand-Token`, `Lock-Item`, `Move-Item`, `New-Item`, `New-ItemClone`, `New-ItemWorkflowEvent`, `Protect-Item`, `Receive-ItemCloneNotification`, `Remove-ArchiveItem`, `Remove-BaseTemplate`, `Remove-Item`, `Remove-ItemVersion`, `Reset-ItemField`, `Restore-ArchiveItem`, `Set-ItemTemplate`, `Unlock-Item`, `Unprotect-Item`, `Update-ItemReferrer` |
+| State Change: Presentation and Layout | `Add-PlaceholderSetting`, `Add-Rendering`, `Merge-Layout`, `New-PlaceholderSetting`, `New-Rendering`, `Remove-Layout`, `Remove-PlaceholderSetting`, `Remove-Rendering`, `Remove-RenderingParameter`, `Reset-Layout`, `Set-Layout`, `Set-Rendering`, `Set-RenderingParameter`, `Switch-Rendering` |
+| State Change: Security | `Add-ItemAcl`, `Add-RoleMember`, `Clear-ItemAcl`, `Disable-User`, `Enable-User`, `New-Domain`, `New-ItemAcl`, `New-Role`, `New-User`, `Remove-Domain`, `Remove-Role`, `Remove-RoleMember`, `Remove-User`, `Set-ItemAcl`, `Set-User`, `Set-UserPassword`, `Unlock-User` |
+| State Change: Publishing and Indexing | `Initialize-SearchIndex`, `Initialize-SearchIndexItem`, `Publish-Item`, `Remove-SearchIndexItem`, `Resume-SearchIndex`, `Stop-SearchIndex`, `Suspend-SearchIndex`, `Update-SearchIndexItem` |
+| State Change: Packages | `Export-Item`, `Export-Package`, `Export-Role`, `Export-UpdatePackage`, `Export-User`, `Import-Item`, `Import-Role`, `Import-User`, `Install-Package`, `Install-UpdatePackage`, `New-ExplicitFileSource`, `New-ExplicitItemSource`, `New-FileSource`, `New-ItemSource`, `New-Package`, `New-PackagePostStep`, `New-SecuritySource` |
+| State Change: Sessions | `Remove-ScriptSession`, `Remove-Session`, `Stop-ScriptSession`, `Wait-ScriptSession` |
+| Script Execution | `Import-Function`, `Invoke-Script`, `Invoke-SqlCommand`, `Invoke-Workflow`, `Start-ScriptSession`, `Start-TaskSchedule` |
+
+The groups leave out commands that need the Sitecore UI (such as `Show-Alert`, `Read-Variable` and `Show-ListView`), the client-side remoting functions (such as `Invoke-RemoteScript`), and `Restart-Application`. You can still type any command name into **Allowed Commands** yourself.
+
+When a policy is saved, SPE tidies **Allowed Commands**: it drops blank lines, `#` comment lines and entries that are not `Verb-Noun` command names, removes duplicates, and shortens module-qualified names such as `Microsoft.PowerShell.Utility\ConvertTo-Json` to `ConvertTo-Json`. Dropped lines go to the log, not to the Content Editor, so reopen the policy to check what was kept.
 
 {% hint style="info" %}
-Overrides are **additive only** — they can add restrictions but cannot remove base profile restrictions. The most restrictive setting always wins.
+`Settings/Access` is protected by the **ItemSave** [session elevation](session-elevation.md) gate. Content Editor hides the policy fields and asks you to elevate before you can create, view or save a policy.
 {% endhint %}
 
-Override items are cached with TTL-based expiry and automatically invalidated when saved.
+## Step by step: a read-only reporting policy
 
-## Response Headers
+This example gives a reporting integration read access to content and nothing else.
 
-When a restriction profile is active, remoting responses include:
+1. In the Content Editor, go to `/sitecore/system/Modules/PowerShell/Settings/Access/Policies/` and elevate the session when prompted.
+2. Right-click **Policies** and choose **Insert > Remoting Policy**. Name it `ReadOnly-Reporting`.
+3. Leave the language mode as **Constrained Language**.
+4. Add the commands the integration needs, for example:
 
-| Header | Description |
+   ```text
+   Get-Item
+   Get-ChildItem
+   Select-Object
+   Where-Object
+   ```
+
+5. In **Approved Scripts**, select any Web API scripts the integration calls by name. Leave it empty if it only sends inline scripts.
+6. Create a [Shared Secret Client](api-keys.md#step-by-step-a-shared-secret-client) and set its **Remoting Policy** to `ReadOnly-Reporting`.
+
+An inline script such as the following now runs. A script that calls `Remove-Item` or `Set-ItemTemplate` returns 403.
+
+```powershell
+Get-ChildItem -Path "master:\content\Home" |
+    Select-Object Name, TemplateName, ItemPath
+```
+
+## Audit level
+
+The policy's **Audit Level** controls what SPE writes to the SPE log for requests under that policy.
+
+| Level | What is logged |
 | :--- | :--- |
-| `X-SPE-Profile` | The resolved profile name. |
-| `X-SPE-LanguageMode` | The active language mode (`FullLanguage` or `ConstrainedLanguage`). |
-| `X-SPE-Restriction` | Set on 403 responses when a command is blocked. |
-| `X-SPE-BlockedCommand` | The specific command that was blocked. |
+| `None` | Nothing. |
+| `Violations` | Blocked scripts, unapproved Web API scripts and throttled requests. The default. |
+| `Standard` | Violations plus each script execution, approved-script use and throttle bypass. |
+| `Full` | Everything in `Standard`, plus the script length, parameter count, output format and status code of each request. |
 
-## Related Topics
+Requests that run unrestricted because no Remoting Client matched are audited at `Standard`. See [Logging and Monitoring](logging-and-monitoring.md) for the log format.
 
-- [API Keys](api-keys.md) — Per-consumer credentials with profile binding
-- [Trusted Scripts](trusted-scripts.md) — Allow specific scripts to bypass CLM
-- [Item Path Restrictions](item-path-restrictions.md) — Control content tree access
-- [Web Services](web-services.md) — Service-level profile assignment
-- [CLM Migration Guide](clm-migration.md) — Rollout steps for existing installations
+## The `$RemotingPolicy` variable
+
+Each remoting session receives a `$RemotingPolicy` variable so a script, or a tool such as the SPE MCP server, can see what it is allowed to do:
+
+| Property | Description |
+| :--- | :--- |
+| `Name` | The policy name. |
+| `FullLanguage` | `$true` when the policy runs in Full Language. |
+| `AllowedCommands` | The allowed command names. Present only under Constrained Language. |
+| `HasApprovedScripts` | `$true` when the policy approves at least one Web API script. The script IDs are not exposed. |
+| `AuditLevel` | The audit level name. |
+
+```powershell
+if ($RemotingPolicy.AllowedCommands -contains "Publish-Item") {
+    Publish-Item -Path "master:\content\Home" -Target "web"
+}
+```
+
+## Response headers
+
+| Header | When it is sent |
+| :--- | :--- |
+| `X-Spe-LanguageMode` | On every executed script: `FullLanguage` or `ConstrainedLanguage`. |
+| `X-Spe-Restriction` | On a 403 for a blocked inline script, with the value `policy-blocked`. |
+| `X-Spe-BlockedCommand` | The command that was blocked. Only when `Spe.Remoting.DetailedErrors` is `true`. |
+| `X-Spe-Policy` | The policy that blocked the script. Only when `Spe.Remoting.DetailedErrors` is `true`. |
+
+`Spe.Remoting.DetailedErrors` is `false` by default so that a caller probing the endpoint cannot learn the allowed command list from error responses. The blocked command and policy name are always written to the audit log.
+
+## Common mistakes
+
+- **Remoting Client without a policy:** the caller authenticates, then every request returns 403. Set the client's **Remoting Policy** field.
+- **Web API script not approved:** calling it by name returns 403. Select it in **Approved Scripts**.
+- **Command not allowed:** the inline script returns 403. Add the command to **Allowed Commands**, or turn on `Spe.Remoting.DetailedErrors` in a development environment to see which command was blocked.
+- **Script needs .NET under Constrained Language:** the script fails while running, not with a 403. Rewrite it with cmdlets (for example `New-PSObject` instead of `[PSCustomObject]@{}`), or move the caller to a Full Language policy if you trust it.
+
+## Related topics
+
+- [Remoting Clients](api-keys.md): the credentials that a policy is attached to
+- [Trusted Scripts](trusted-scripts.md): replaced by **Approved Scripts**
+- [Item Path Restrictions](item-path-restrictions.md): removed, with alternatives
+- [Web Services](web-services.md): enabling the remoting and Web API services
+- [Session Elevation](session-elevation.md): the ItemSave gate that protects `Settings/Access`
+- [Web API](../modules/integration-points/web-api.md): writing scripts that callers run by name
