@@ -39,7 +39,7 @@ Keep client names unique across the whole `Remoting Clients` tree, subfolders in
 | :--- | :--- |
 | **Enabled** | Labeled **Enable the Remoting Client** in the Content Editor. Unchecked: requests using this client are rejected with 401. Use it to revoke access without deleting the item. |
 | **Expires** | Optional. After this date and time, requests using this client are rejected with 401. Leave empty for no expiry. |
-| **Impersonated User** | Required. The Sitecore user that scripts run as, for example `sitecore\spe-reporting`. The user's item security applies, so a script can only read and change what this user can. A client without one returns 403. |
+| **Impersonated User** | Required. The Sitecore user that scripts run as, for example `sitecore\spe-reporting`. The user's item security applies, so a script can only read and change what this user can. A client without one returns 403. The account must be enabled: if it is disabled, every request returns 401 without an `X-Spe-AuthFailureReason` header. |
 | **Remoting Policy** | Required. The [Remoting Policy](remoting-policies.md) that limits the caller. |
 | **Request Limit** | Optional. The number of requests allowed in one throttle window. |
 | **Throttle Window** | Optional. The window length in seconds. Throttling is on only when both **Request Limit** and **Throttle Window** are set. |

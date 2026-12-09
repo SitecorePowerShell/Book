@@ -47,40 +47,31 @@ Control external access to SPE through web services:
 - Role-based authorization
 - Configuration examples for different scenarios
 
-#### [Restriction Profiles](remoting-policies.md)
+#### [Remoting Policies](remoting-policies.md)
 
-Control what remote sessions can do with tiered security profiles:
+Limit what remote scripts can do:
 
-- Built-in profiles (unrestricted, read-only, read-only-strict, content-editor)
-- Constrained Language Mode (CLM) enforcement
-- Command blocklists and allowlists
-- Profile resolution order (JWT scope, API Key, service-level)
-- Item-based overrides for customization
+- Constrained Language or Full Language per policy
+- An allowlist of commands for inline scripts
+- Approved Scripts for Web API calls by name
+- An audit level per policy
 
-#### [API Keys](remoting-clients.md)
+#### [Remoting Clients](remoting-clients.md)
 
-Per-consumer credentials with granular access control:
+Give each remote consumer its own credential:
 
-- Profile binding per API key
-- User impersonation
-- Per-key rate limiting and throttling
-- Replaces shared global secret approach
+- Shared Secret Clients and OAuth Clients
+- An Impersonated User whose item security applies
+- A Remoting Policy per client
+- Expiry, revocation and per-client throttling
 
-#### [Trusted Scripts](remoting-policies.md#removed-before-release)
+#### [Adopting Remoting Policies](remoting-policy-rollout.md)
 
-Allow specific scripts to bypass CLM restrictions:
+Move existing remote callers onto clients and policies without breaking them:
 
-- Binary trust model (trusted or untrusted)
-- Profile-bound trust entries
-- Built-in trusted scripts for SPE core functions
-
-#### [Item Path Restrictions](remoting-policies.md#removed-before-release)
-
-Control which Sitecore content paths are accessible through remoting:
-
-- Blocklist and allowlist modes
-- Prefix-based path matching
-- Enforce or audit-only modes
+- Find the callers that run unrestricted today
+- Test a policy in the ISE before you assign it
+- Retire the config-level shared secret
 
 ### Hardening and Protection
 
@@ -241,10 +232,8 @@ SPE security uses multiple layers for comprehensive protection:
    - Web service controls
    - File upload restrictions
    - Delegated access controls
-   - Restriction Profiles (CLM)
-   - Remoting API Keys
-   - Trusted Script Registry
-   - Item Path Restrictions
+   - Remoting Policies (Constrained Language, allowed commands)
+   - Remoting Clients (per-consumer credentials)
 5. Logging and Monitoring
    - Comprehensive logging
    - Real-time alerting
@@ -294,22 +283,19 @@ Each layer provides additional protection. If one layer is compromised, others p
 4. Test report access as content author
 5. Monitor usage via [Logging and Monitoring](logging-and-monitoring.md)
 
-### Scenario 4: Securing Remoting with Restriction Profiles
+### Scenario 4: Securing Remoting with Remoting Policies
 
-**Goal:** Lock down remoting endpoints with CLM and per-consumer API keys
+**Goal:** Give each remote consumer its own credential, limited to the commands it needs
 
 **Steps:**
 
-1. Choose a [restriction profile](remoting-policies.md) (`read-only`, `read-only-strict`, or `content-editor`)
-2. Assign the profile to the remoting service in [Web Services](web-services.md)
-3. Create [API Keys](remoting-clients.md) for each consumer with appropriate profiles
-4. Start with `enforcement="Audit"` for dry-run validation
-5. Monitor logs for `[Security]` violations
-6. Switch to `enforcement="Enforce"` after validating audit logs
-7. Configure [item path restrictions](remoting-policies.md#removed-before-release) for sensitive content
-8. Register essential scripts as [trusted](remoting-policies.md#removed-before-release) if needed
+1. Enable the remoting service in [Web Services](web-services.md) and authorize the accounts that consumers will run as
+2. Create a dedicated, enabled Sitecore user for each consumer, with item access only to the content it needs
+3. Create a [Remoting Policy](remoting-policies.md) in Constrained Language with only the commands the consumer needs
+4. Create a [Remoting Client](remoting-clients.md) for each consumer, with that user as its **Impersonated User** and that policy
+5. Monitor the SPE log for `scriptRejectedByPolicy` and `throttled` lines
 
-See the [CLM Migration Guide](clm-migration.md) for detailed rollout steps.
+See [Adopting Remoting Policies](remoting-policy-rollout.md) to move existing callers over without breaking them.
 
 ### Scenario 5: Identity Server Integration (Sitecore 9.1+)
 
@@ -388,10 +374,9 @@ See the [CLM Migration Guide](clm-migration.md) for detailed rollout steps.
 - **New to SPE Security?** Start with [Getting Started](getting-started.md)
 - **Deploying to production?** Use the [Security Checklist](security-checklist.md)
 - **Setting up automation?** See [Minimal Deployment](minimal-deployment.md)
-- **Securing remoting endpoints?** See [Restriction Profiles](remoting-policies.md)
-- **Per-consumer credentials?** See [API Keys](remoting-clients.md)
-- **Trusting built-in functions?** See [Trusted Scripts](remoting-policies.md#removed-before-release)
-- **Migrating to CLM?** See [CLM Migration Guide](clm-migration.md)
+- **Securing remoting endpoints?** See [Remoting Policies](remoting-policies.md)
+- **Per-consumer credentials?** See [Remoting Clients](remoting-clients.md)
+- **Moving existing callers to policies?** See [Adopting Remoting Policies](remoting-policy-rollout.md)
 - **Need to debug?** Check [Logging and Monitoring](logging-and-monitoring.md)
 
 ### Support Resources
@@ -414,7 +399,7 @@ If you suspect a security breach:
 
 ### Related Documentation
 
-- [Installation](../installation.md) - Initial SPE installation
+- [Installation](../installation/) - Initial SPE installation
 - [Interfaces](../interfaces/) - Console, ISE, and Interactive Dialogs
 - [Remoting](../remoting.md) - Using SPE Remoting for automation
 - [Modules](../modules/) - Integration points and features

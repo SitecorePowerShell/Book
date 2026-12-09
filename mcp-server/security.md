@@ -15,7 +15,7 @@ When an AI agent generates and executes PowerShell scripts, there is an inherent
 - Execute obfuscated or injected commands
 - Exceed intended scope of operations
 
-The sandbox provides defense-in-depth by validating scripts **before** they reach the Sitecore instance, complementing SPE's server-side [restriction profiles](../remoting.md#authentication) and Constrained Language Mode.
+The sandbox provides defense-in-depth by validating scripts **before** they reach the Sitecore instance, complementing SPE's server-side [Remoting Policies](../security/remoting-policies.md) and Constrained Language Mode.
 
 ## Sandbox Modes
 
@@ -45,10 +45,10 @@ This mode allows general scripting while blocking destructive operations. It is 
 
 ### unrestricted
 
-No client-side script validation. Scripts are passed directly to SPE for execution. Server-side security (restriction profiles, CLM) still applies.
+No client-side script validation. Scripts are passed directly to SPE for execution. If the MCP Server connects as a [Shared Secret Client](../security/remoting-clients.md), the client's Remoting Policy and its language mode still apply on the server.
 
 Use this mode only when:
-- The SPE instance has robust server-side restriction profiles configured
+- The MCP Server connects as a Shared Secret Client whose Remoting Policy runs in Constrained Language with a short command list
 - The service account has minimal Sitecore permissions
 - The environment is isolated (e.g., local development)
 
@@ -109,7 +109,7 @@ The MCP Server's sandbox is one layer in a multi-layer security model:
 | :--- | :--- | :--- |
 | **Client-side** | MCP Server sandbox | Script validation before transmission |
 | **Transport** | HTTPS | Encrypted communication |
-| **Server-side** | SPE restriction profiles | Command and path restrictions per API key |
+| **Server-side** | SPE Remoting Policy | Allowed commands and language mode for the Remoting Client |
 | **Server-side** | Constrained Language Mode | PowerShell language restrictions |
 | **Server-side** | Sitecore permissions | Item-level access control |
 
@@ -119,7 +119,7 @@ Each layer operates independently. Even if one layer is bypassed, the others pro
 
 - **Start with `read-only`** and relax to `filtered` only when needed
 - **Create a dedicated service account** (`sitecore\mcp`) with minimal Sitecore permissions
-- **Use API keys** with per-key restriction profiles rather than a shared secret
+- **Connect as a Shared Secret Client** with its own Remoting Policy rather than with the config-level shared secret, which runs unrestricted
 - **Enable obfuscation checks** in `filtered` mode
 - **Review audit logs** regularly — see [Configuration](configuration.md) for audit settings
 - **Never expose the MCP Server** on the public internet without additional network-level security
@@ -128,4 +128,5 @@ Each layer operates independently. Even if one layer is bypassed, the others pro
 
 - [SPE Security](../security/) — Server-side security configuration
 - [Web Services Security](../security/web-services.md) — Enabling and securing remoting
-- [Remoting Authentication](../remoting.md#authentication) — API keys and restriction profiles
+- [Remoting Authentication](../remoting.md#authentication) — Remoting Clients and the other ways to authenticate
+- [Remoting Policies](../security/remoting-policies.md) — What a Remoting Client may run

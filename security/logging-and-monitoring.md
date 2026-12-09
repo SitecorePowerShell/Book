@@ -123,18 +123,24 @@ AUDIT (sitecore\admin) [Remoting] action=scriptStarting user=sitecore\admin ip=1
 
 ## What Gets Logged
 
-All log messages follow the structured format with one of 24 categories. Security-relevant events are promoted to AUDIT level.
+All log messages follow the structured format with one of 29 categories. Security-relevant events are promoted to AUDIT level.
 
 ### Categories
 
 | Category | Description |
 | :--- | :--- |
-| `Remoting` | Remote script execution via the remoting service |
+| `Remoting` | Remoting requests: received, authenticated, rejected, blocked by policy, throttled and completed |
 | `Remoting(SOAP)` | SOAP-based remoting calls |
-| `JWT` | JWT token creation and validation |
-| `ApiKey` | API key authentication events |
+| `RemotingClient` | Loading and saving [Remoting Clients](remoting-clients.md): duplicate Access Key Ids, missing Impersonated Users, expired clients, throttle limits |
+| `RemotingPolicy` | Saving [Remoting Policies](remoting-policies.md): Allowed Commands tidied on save, commands that defeat the list |
+| `Policy` | Resolving a client's Remoting Policy, including missing or unknown policies |
+| `Approval` | A Web API script run under a policy's Approved Scripts |
+| `Auth` | Shared secret token checks, such as a rejected algorithm or a missing `iat` claim |
+| `AuthConfig` | Authentication configuration warnings at startup |
+| `JWT` | JWT claim validation: expiry, not-before, lifetime, audience and issuer |
+| `OAuthBearer` | OAuth bearer token validation for [OAuth Clients](remoting-clients.md#oauth-client) |
+| `JWKS` | Fetching an identity provider's signing keys |
 | `Security` | Authorization checks and access control |
-| `Trust` | Trusted authentication events |
 | `DelegatedAccess` | Delegated access and impersonation |
 | `Session` | Session elevation and management |
 | `Console` | Console interactions |
@@ -148,7 +154,6 @@ All log messages follow the structured format with one of 24 categories. Securit
 | `Pipeline` | Pipeline processing |
 | `Command` | Command execution |
 | `Dialog` | Dialog interactions |
-| `Profile` | User profile operations |
 | `Gutter` | Gutter script execution |
 | `Timer` | Timer and performance events |
 | `Host` | PowerShell host events |
@@ -178,7 +183,7 @@ This is critical for audit trails showing privilege escalation — the log inclu
 
 ```
 AUDIT (sitecore\admin) [Remoting] action=requestReceived ip=10.0.0.27 service=remoting
-WARN  [Remoting] action=authFailed ip=10.0.0.27 service=mediaUpload reason="invalid credentials"
+AUDIT (sitecore\author) [Remoting] action=userUnauthorized service=mediaUpload ip=10.0.0.27 user=sitecore\author rid=7c1e09d2
 ```
 
 **Logged Events:**
@@ -191,15 +196,20 @@ WARN  [Remoting] action=authFailed ip=10.0.0.27 service=mediaUpload reason="inva
 ### Authentication Events
 
 ```
-AUDIT (sitecore\admin) [JWT] action=bearerAuthSuccess user=sitecore\admin ip=127.0.0.1
-WARN  [ApiKey] action=authFailed ip=10.0.0.27 reason="invalid key"
+AUDIT (sitecore\spe-reporting) [Remoting] action=authenticated service=remoting endpoint=script ip=10.0.0.27 user=sitecore\spe-reporting authKind=sharedSecretClient remotingClient=4d78a494-3b28-4aac-918c-983e71c14ee0 remotingClientKid=spe_617dd7acea1dcdd6c6f66f0b clientId=<none> sessionId=2be22058-519d-4000-91b8-fcfbdd0fa82a rid=ceac49d1
+WARN  [JWT] action=validationFailed reason=signatureMismatch
+AUDIT (extranet\Anonymous) [Remoting] action=authRejected service=remoting ip=10.0.0.27 user=unknown rid=262dbc2a
+AUDIT (sitecore\spe-reporting) [Remoting] action=scriptRejectedByPolicy user=sitecore\spe-reporting ip=10.0.0.27 policy=ReadOnly-Reporting blockedCommand=Remove-Item clientSession=none rid=505e5280
 ```
+
+The `authKind` value on the `authenticated` line says how the caller signed in: `sharedSecretClient`, `oauthClient`, `configSecret` (the config-level shared secret), `basic` (username and password in the Authorization header), `queryString` (username and password in the URL) or `session`. Only `sharedSecretClient` and `oauthClient` requests are limited by a [Remoting Policy](remoting-policies.md). The `rid` value matches the `X-Spe-Request-Id` response header.
 
 **Logged Events:**
 
-- Successful authentication (bearer, API key, Windows)
+- Successful authentication, with the method and the Remoting Client used
 - Failed authentication
 - Authorization denials
+- Scripts blocked by a Remoting Policy
 
 ### Errors and Exceptions
 
