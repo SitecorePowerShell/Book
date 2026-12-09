@@ -27,7 +27,7 @@ The remoting services use a combination of a SOAP service \(ASMX\) and HttpHandl
 Introduced in SPE 9.0.
 {% endhint %}
 
-A remoting request authenticates in one of four ways. Only the first two are limited by a [Remoting Policy](security/remoting-policies.md).
+A remoting request authenticates in one of the following ways. Only the first two, the Remoting Clients, are limited by a [Remoting Policy](security/remoting-policies.md).
 
 | Method | Configured in | What limits the caller |
 | :--- | :--- | :--- |
@@ -35,6 +35,7 @@ A remoting request authenticates in one of four ways. Only the first two are lim
 | **OAuth Client** | A [Remoting Client](security/remoting-clients.md#oauth-client) item and the OAuth bearer provider | The same as a Shared Secret Client. |
 | **Config-level shared secret** | `<sharedSecret>` in `Spe.config` | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
 | **Username and password** | A Sitecore user | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
+| **An existing Sitecore session** | A signed-in user's session cookie, for example a Web API call from a browser | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
 
 {% hint style="warning" %}
 **Give each remote consumer its own Remoting Client.** A request that doesn't match a Remoting Client runs unrestricted, whatever the account. Keep the config-level secret and username and password for trusted automation only. To move existing callers over, see [Adopting Remoting Policies](security/remoting-policy-rollout.md).
@@ -189,14 +190,14 @@ Structured errors require `-OutputFormat Json`.
 
 How much each error object contains depends on the `Spe.Remoting.DetailedErrors` setting on the server.
 
-**Sanitized (default, `Spe.Remoting.DetailedErrors` is `false`).** The caller learns what kind of error happened, not where or why. The details stay in the SPE log under the correlation id.
+**Sanitized (default, `Spe.Remoting.DetailedErrors` is `false`).** The caller learns what kind of error happened, not where or why. The details are written to the SPE log.
 
 | Field | Description |
 | :--- | :--- |
-| `correlationId` | The request id. Search the SPE log for `rid=<correlationId>` to find the full error. It is also sent as the `X-Spe-Request-Id` response header. |
+| `correlationId` | The request id, also sent as the `X-Spe-Request-Id` response header. See [Troubleshooting](#troubleshooting) to find the error in the SPE log. |
 | `errorCategory` | The PowerShell error category, for example `ObjectNotFound`. |
 | `fullyQualifiedErrorId` | The error id, for example `ItemNotFound,Microsoft.PowerShell.Commands.GetItemCommand`. |
-| `message` | Always `Script error. See SPE log id=<correlationId>.` |
+| `message` | `Script error. See SPE log id=<correlationId>.` for an error the script wrote. A script that fails outright returns HTTP 424 with `Script execution failed. See SPE log id=<correlationId>.`, with the error id `Spe.Remoting.ScriptExecutionFailed` and the category `NotSpecified`. |
 
 ```json
 {
@@ -249,7 +250,7 @@ How much each error object contains depends on the `Spe.Remoting.DetailedErrors`
 }
 ```
 
-`Invoke-RemoteScript` doesn't return this JSON. It writes each error to the error stream as a PowerShell error record, keeping the category and `fullyQualifiedErrorId`. In detailed mode the record also gets `RemoteScriptStackTrace` and `RemoteInvocationInfo` properties. Collect the records with `-ErrorVariable`.
+`Invoke-RemoteScript` doesn't return this JSON. It writes each error to the error stream as a PowerShell error record, with the error's message and category. The record's `FullyQualifiedErrorId` is the server's `fullyQualifiedErrorId` with `,Write-JsonErrors` added to the end. The stack trace and invocation details don't reach the record: to see them, turn on detailed errors and read the raw JSON response. Collect the records with `-ErrorVariable`.
 
 **Example:** The following handles errors from a remote script by category.
 
@@ -264,10 +265,6 @@ Stop-ScriptSession -Session $session
 foreach ($err in $remoteErrors) {
     # In the default sanitized mode the message is "Script error. See SPE log id=<correlationId>."
     Write-Warning "[$($err.CategoryInfo.Category)] $($err.Exception.Message)"
-    if ($err.RemoteScriptStackTrace) {
-        # Present only when Spe.Remoting.DetailedErrors is true on the server.
-        Write-Verbose $err.RemoteScriptStackTrace
-    }
 }
 ```
 
@@ -369,11 +366,11 @@ The remoting service adds these headers to its responses:
 | `X-Spe-AuthFailureReason` | On some 401 responses: why a token was rejected, for example `expired`, `disabled` or `invalid` for a Shared Secret Client. |
 | `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After` | When the Remoting Client is throttled. See [Throttling](security/remoting-clients.md#throttling). |
 
-`Spe.Remoting.DetailedErrors` is `false` by default so that a caller probing the endpoint can't learn the allowed commands from error responses. The blocked command and policy name are always written to the SPE log.
+`Spe.Remoting.DetailedErrors` is `false` by default so that a caller probing the endpoint can't learn the allowed commands from error responses. The blocked command and policy name are written to the SPE log unless the policy's **Audit Level** is `None`.
 
 ## Troubleshooting
 
-When a request fails, note the `X-Spe-Request-Id` header (`Invoke-RemoteScript -Verbose` prints it as `rid=`) and search the SPE log for `rid=<id>`. The log names the cause even when the response doesn't. See [Logging and Monitoring](security/logging-and-monitoring.md).
+When a request fails, note the `X-Spe-Request-Id` header (`Invoke-RemoteScript -Verbose` prints it as `rid=`) and search the SPE log for `rid=<id>`. That finds the request's own lines, such as `authenticated`, `authRejected` or `scriptRejectedByPolicy`, which name the cause even when the response doesn't. Errors raised by the script itself are logged as `WARN` lines without a `rid`: read the lines after the request's lines that start with the same thread id (the first column). See [Logging and Monitoring](security/logging-and-monitoring.md).
 
 ### HTTP 401 Unauthorized
 
@@ -393,7 +390,7 @@ Check the `X-Spe-Restriction` header:
 
 - **`policy-blocked`:** the client's Remoting Policy doesn't allow a command in the script. Every command named anywhere in the script is checked before it runs. Add the command to the policy's **Allowed Commands** or rewrite the script without it. To see which command was blocked, read the `scriptRejectedByPolicy` line in the SPE log, or turn on `Spe.Remoting.DetailedErrors` in a development environment.
 - **`session-not-owned`:** a persistent session id was reused by a different identity. Each caller needs its own session.
-- **No header:** the Remoting Client has no Remoting Policy, the Web API script isn't in the policy's **Approved Scripts**, or the service is disabled. See [Common mistakes](security/remoting-policies.md#common-mistakes).
+- **No header:** the Remoting Client has no Remoting Policy or no Impersonated User, the Web API script isn't in the policy's **Approved Scripts**, or the service is disabled. See [Common mistakes](security/remoting-policies.md#common-mistakes).
 
 ### HTTP 429 Too Many Requests
 

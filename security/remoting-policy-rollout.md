@@ -25,26 +25,35 @@ Remoting Policies apply only to requests that authenticate as a Remoting Client,
 
 ## Step 1: Find your remote callers
 
-Every authenticated remoting request writes an `authenticated` line to the SPE log, with an `authKind` that says how the caller signed in:
+Every authenticated request to the remoting handler (`RemoteScriptCall.ashx`, which serves remoting, the file and media services and the Web API) writes an `authenticated` line to the SPE log, with an `authKind` that says how the caller signed in:
 
 ```text
 AUDIT (sitecore\admin) [Remoting] action=authenticated service=remoting endpoint=script ip=10.0.0.27 user=sitecore\admin authKind=configSecret remotingClient=<config> remotingClientKid=<none> clientId=<none> sessionId=b0016c63-096a-433f-8650-a471ecb8e114 rid=8048177a
 ```
 
-Requests with `authKind` `configSecret`, `basic` or `queryString` run unrestricted. List them with their IP and user to see who still needs to move:
+Only `authKind=sharedSecretClient` and `authKind=oauthClient` requests are limited by a policy. Every other value (`configSecret`, `basic`, `queryString` or `session`) runs unrestricted. List those requests with their IP and user to see who still needs to move:
 
 ```powershell
 Get-Content "$SitecoreLogFolder\SPE.log.*.txt" |
-    Where-Object { $_ -match 'action=authenticated .*authKind=(configSecret|basic|queryString)' } |
+    Where-Object { $_ -match 'action=authenticated .*authKind=(?!sharedSecretClient|oauthClient)' } |
     ForEach-Object {
         [pscustomobject]@{
-            Ip       = if ($_ -match ' ip=(\S+)') { $Matches[1] }
-            User     = if ($_ -match ' user=(\S+)') { $Matches[1] }
-            AuthKind = if ($_ -match ' authKind=(\S+)') { $Matches[1] }
-            Service  = if ($_ -match ' service=(\S+)') { $Matches[1] }
+            Ip       = $(if ($_ -match ' ip=(\S+)') { $Matches[1] })
+            User     = $(if ($_ -match ' user=(\S+)') { $Matches[1] })
+            AuthKind = $(if ($_ -match ' authKind=(\S+)') { $Matches[1] })
+            Service  = $(if ($_ -match ' service=(\S+)') { $Matches[1] })
         }
     } |
     Sort-Object Ip, User, AuthKind, Service -Unique
+```
+
+Callers of the older SOAP service (`RemoteAutomation.asmx`) don't write an `authenticated` line. They write a `[Remoting(SOAP)] action=loginSuccess user=…` line instead, and they always run unrestricted. List them too:
+
+```powershell
+Get-Content "$SitecoreLogFolder\SPE.log.*.txt" |
+    Where-Object { $_ -match '\[Remoting\(SOAP\)\] action=loginSuccess' } |
+    ForEach-Object { if ($_ -match ' user=(\S+)') { $Matches[1] } } |
+    Sort-Object -Unique
 ```
 
 If you set `Spe.LogFormat` to `json`, the same fields appear as JSON properties (see [Logging and Monitoring](logging-and-monitoring.md)). Run the check over a period that covers your scheduled jobs, so callers that run weekly or monthly show up too.
@@ -55,7 +64,7 @@ For each caller, note the scripts it sends: you need them in the next step.
 
 Create a [Remoting Policy](remoting-policies.md#creating-and-editing-a-policy) for the caller. Start in **Constrained Language** with only the command groups the caller's scripts use.
 
-Then try the caller's scripts in the ISE under that policy before any caller depends on it. On the ISE's **Context** tab, pick the policy from **Policy** in the **Runspace** group, and run the script. The ISE checks the script against **Allowed Commands** and runs it in the policy's language mode, the same as the remoting service would. A command that isn't allowed stops the script before any of it runs, with a message that names the command:
+Then try the caller's scripts in the ISE under that policy before any caller depends on it. On the ISE's **Context** tab, pick the policy from **Policy** in the **Runspace** group, and run the script. The ISE checks the script against **Allowed Commands** and runs it in the policy's language mode, the same as the remoting service would. The test covers commands and language mode only. The script still runs as you, not as the client's Impersonated User, so it can pass in the ISE and then fail later on that user's item security. A command that isn't allowed stops the script before any of it runs, with a message that names the command:
 
 ```text
 Blocked by policy 'ReadOnly-Reporting': command 'Remove-Item' is not in AllowedCommands.
@@ -96,7 +105,7 @@ A caller that already signs in through an identity provider can use an [OAuth Cl
 
 ## Step 4: Retire unrestricted access
 
-When step 1's check finds no more `configSecret`, `basic` or `queryString` callers:
+When both step 1 checks come back empty (no unrestricted `authenticated` lines and no SOAP logins):
 
 1. **Remove the config-level secret.** Empty the `<sharedSecret>` element in your `Spe.config` patch, or remove the patch that sets it. Tokens without an Access Key Id are then rejected, while Shared Secret Clients keep working because each signs with its own secret.
 2. **Refuse credentials in the URL.** Set `Spe.Remoting.AllowQueryStringCredentials` to `false`. Query-string credentials end up in IIS logs, browser history and proxy logs.
@@ -114,7 +123,7 @@ When step 1's check finds no more `configSecret`, `basic` or `queryString` calle
 </configuration>
 ```
 
-Keep watching for `authKind=basic` lines after this: any that remain are accounts on the `<authorization>` lists that still sign in with a password.
+Keep running the step 1 checks after this: any `authKind=basic` or SOAP `loginSuccess` lines that remain are accounts on the `<authorization>` lists that still sign in with a password.
 
 ## Troubleshooting
 
@@ -127,11 +136,11 @@ Keep watching for `authKind=basic` lines after this: any that remain are account
 ### 403 after moving a caller
 
 - `X-Spe-Restriction: policy-blocked`: the script calls a command the policy doesn't allow. The SPE log's `scriptRejectedByPolicy` line names it. Test the script in the ISE under the same policy (step 2).
-- No `X-Spe-Restriction` header: the client has no policy, or a Web API script isn't in the policy's **Approved Scripts**. See [Common mistakes](remoting-policies.md#common-mistakes).
+- No `X-Spe-Restriction` header: the client has no policy or no Impersonated User, or a Web API script isn't in the policy's **Approved Scripts**. See [Common mistakes](remoting-policies.md#common-mistakes).
 
 ### A script runs but fails partway
 
-The script uses something Constrained Language blocks, usually a .NET type or method. The error is in the response, and in the SPE log under the request's `rid`. Rewrite that part with cmdlets, or move the caller to a Full Language policy if you trust it.
+The script uses something Constrained Language blocks, usually a .NET type or method. The error is in the response (in full only with detailed errors on). In the SPE log it is a `WARN` line without a `rid`: find the request's lines by `rid`, then read the lines after them that start with the same thread id. Rewrite that part with cmdlets, or move the caller to a Full Language policy if you trust it.
 
 ### 429 Too Many Requests
 
