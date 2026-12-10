@@ -12,11 +12,11 @@ These settings in `App_Config/Include/Spe/Spe.config` control how the remoting s
 | `Spe.Remoting.AllowedFileRoots` | empty | Folders that the file services may use for a request with a full path. |
 | `Spe.Remoting.DetailedErrors` | `false` | How much an error response tells the caller. |
 | `Spe.Remoting.AllowQueryStringCredentials` | `true` | Whether a username and password in the URL are accepted. |
-| `Spe.Remoting.MaxScriptBodySize` | `16MB` | The largest script that the remoting service accepts. |
+| `Spe.Remoting.MaxScriptBodySize` | `16MB` | The largest script, with its arguments, that the remoting service accepts. |
 
 The [shared secret provider](#token-validation-for-shared-secrets) has its own settings for token lifetime and the `iat` claim.
 
-This patch applies the values recommended for a server that clients reach directly, with no reverse proxy in front of it. Leave out the settings that don't apply to you, and read each section below before you use it.
+This patch applies the values recommended for a server that clients reach directly, with no reverse proxy in front of it. Leave out the settings that don't apply to you, and read each section below before you use it. `requireIat` rejects tokens from the SPE 8.x remoting module, so upgrade callers first.
 
 ```xml
 <configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">
@@ -57,7 +57,7 @@ The default, `true`, keeps the behaviour of SPE 8.x. It suits a server behind a 
 With `false` behind a proxy that ends TLS, every service with `requireSecureConnection="true"` returns 403 as if it were disabled (`The <service> service is disabled.`, logged as `action=serviceDisabled`), and the log records the proxy's address for every request.
 
 {% hint style="warning" %}
-The default changes to `false` in SPE 10.0. If your server is behind a proxy, set the value to `true` in a patch now so that the upgrade doesn't change it.
+The default is planned to change to `false` in SPE 10.0. If your server is behind a proxy, set the value to `true` in a patch now so that the upgrade doesn't change it.
 {% endhint %}
 
 ## Allowed file roots
@@ -75,7 +75,7 @@ The setting is empty by default, so every full path is refused. List the folders
 </setting>
 ```
 
-A refused request returns 403 with `Path is not allowed.`, and the SPE log records an `action=fileAccessDenied` line. Its `reason` is `unknownOrigin` for a full path outside every allowed folder and `outsideRoot` for a path that leaves its root. A folder in the setting that isn't a valid path is skipped, with a warning in the log at startup.
+A refused request returns 403 with `Path is not allowed.`, and the SPE log records an `action=fileAccessDenied` line. Its `reason` is `unknownOrigin` for a full path when no folders are allowed, or for a root that doesn't exist; `outsideRoot` for a path that leaves its root or is outside every allowed folder; and `invalidPath` for a path SPE can't read. A folder in the setting that isn't a valid path is skipped, with a warning in the log at startup.
 
 `Send-RemoteItem` follows the same rules for its destination.
 
@@ -90,7 +90,7 @@ A refused request returns 403 with `Path is not allowed.`, and the SPE log recor
 ```
 
 {% hint style="danger" %}
-Don't turn on detailed errors on a server that untrusted callers can reach. The responses show file paths, script text and the commands a policy allows.
+Don't turn on detailed errors on a server that untrusted callers can reach. The responses show file paths, script text, and the command a Remoting Policy blocked along with the policy's name.
 {% endhint %}
 
 ## Credentials in the URL
@@ -109,7 +109,7 @@ The SPE remoting module, 8.x included, sends credentials in the `Authorization` 
 
 ## Script size limit
 
-`Spe.Remoting.MaxScriptBodySize` limits the size of a script sent to the remoting service (`/-/script/script/`). For a compressed request, the limit applies to the size after decompression, so a small compressed request can't expand into a very large one. Use a size such as `512KB` or `16MB`. A value that SPE can't read is replaced by `16MB`, with a warning in the log.
+`Spe.Remoting.MaxScriptBodySize` limits the size of a script and its arguments sent to the remoting service (`/-/script/script/`). For a compressed request, the limit applies to the size after decompression, so a small compressed request can't expand into a very large one. Use a size such as `512KB` or `16MB`. A value that SPE can't read is replaced by `16MB`, with a warning in the log.
 
 ```xml
 <setting name="Spe.Remoting.MaxScriptBodySize">
@@ -117,7 +117,7 @@ The SPE remoting module, 8.x included, sends credentials in the `Authorization` 
 </setting>
 ```
 
-A larger script returns 413 and the SPE log records `action=scriptRejected reason=bodyTooLarge`. The response says `The request body could not be processed.`, or names the limit in bytes when detailed errors are on.
+A larger script returns 413, and the SPE log records `action=scriptRejected reason=bodyTooLarge` unless the Remoting Policy's **Audit Level** is below `Standard`. The response says `The request body could not be processed.`, or names the limit in bytes when detailed errors are on.
 
 ## Token validation for shared secrets
 
@@ -135,7 +135,7 @@ The checks:
 - With `requireIat` on, a token without `iat` is rejected (`reason=missingIatClaim`).
 - With `maxTokenLifetimeSeconds` set, a token that lives longer is rejected (`reason=lifetimeExceeded`). A token without `iat` can't be measured: it is let through, with one warning in the log until the next restart, unless `requireIat` is also on.
 
-`Spe.config` turns `requireIat` off so that clients that don't send `iat` keep working after an upgrade. The SPE remoting module sends `iat` and asks for a new 30-second token for every request, so it works with all three checks. To harden the provider, turn `requireIat` on and set a lifetime limit:
+`Spe.config` turns `requireIat` off so that clients that don't send `iat` keep working after an upgrade. The SPE 9.0 remoting module sends `iat` and asks for a new 30-second token for every request, so it works with all three checks. The 8.x module and its `New-Jwt` don't send `iat`: upgrade every caller's copy of the module before you turn `requireIat` on. To harden the provider, turn `requireIat` on and set a lifetime limit:
 
 ```xml
 <configuration xmlns:patch="http://www.sitecore.net/xmlconfig/">

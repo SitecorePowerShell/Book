@@ -402,6 +402,7 @@ Common causes:
 - A user who isn't in the remoting service's `<authorization>` list (see [Web Services](security/web-services.md))
 - A username and password in the URL when `Spe.Remoting.AllowQueryStringCredentials` is `false`. The log shows `action=credentialRejected` (see [Credentials in the URL](security/remoting-settings.md#credentials-in-the-url)).
 - A token without `iat`, or one that lives too long, when the server's [token validation settings](security/remoting-settings.md#token-validation-for-shared-secrets) require it. The log shows `reason=missingIatClaim` or `reason=lifetimeExceeded`.
+- A token whose `iat` or `nbf` is more than 30 seconds in the future, because the caller's clock is ahead of the server's. The log shows `reason=issuedInFuture` or `reason=notYetValid` (see [Token validation for shared secrets](security/remoting-settings.md#token-validation-for-shared-secrets)).
 
 The response body says only that authentication failed unless detailed errors are turned on. Use the log.
 
@@ -420,9 +421,9 @@ The script is larger than `Spe.Remoting.MaxScriptBodySize` (16 MB by default). S
 
 ### HTTP 424 Failed Dependency
 
-The script stopped with a terminating error, for example a `throw` or a command run with `-ErrorAction Stop` outside `try`. `Invoke-RemoteScript` reports `Server response: Failed Dependency` with the request id, and returns no output. A caller that reads the response itself with `outputFormat=json` finds the error message in `errors`, or `Script execution failed.` and the request id when detailed errors are off. Search the log for the request id to see the error.
+The script stopped with a terminating error, for example a `throw` or a command run with `-ErrorAction Stop` outside `try`. `Invoke-RemoteScript` reports `Server response: Method Failure` with the request id, and returns no output. A proxy in front of Sitecore may replace the status text, giving `Server response: Failed Dependency`. A caller that reads the response itself with `outputFormat=json` finds the error message in `errors`, or `Script execution failed.` and the request id when detailed errors are off. In the SPE log, the request id finds the `action=scriptFailed` audit line with the exception type. The error message is on the `scriptFailed` ERROR line that follows it, which has no request id.
 
-An error that doesn't stop the script, such as `Write-Error` or a command that can't find an item, doesn't cause a 424. The response is 200 and the error comes back with the output.
+An error that doesn't stop the script, such as `Write-Error` or a command that can't find an item, doesn't cause a 424, unless the script sends the error record to its output, for example with `2>&1`. The response is 200 and the error comes back with the output.
 
 ### HTTP 429 Too Many Requests
 
@@ -462,8 +463,8 @@ These changes can make an 8.x remoting script or server configuration fail after
 
 | Change | What fails | What to do |
 | :--- | :--- | :--- |
-| `Invoke-RemoteScriptAsync`, `Invoke-GenericMethod` and `New-RunspacedDelegate` were removed from the SPE remoting module. | Scripts that call them: the command isn't found. | Use `Invoke-RemoteScript -AsJob` with `Wait-RemoteScriptSession`, as in [Advanced Script Sessions](#advanced-script-sessions). |
-| The file services refuse full paths that aren't in an allowed folder. 8.x served any full path. | `Receive-RemoteItem -Path "C:\..."` and `Send-RemoteItem -Destination "C:\..."` without `-RootPath` fail with 403. | Use `-RootPath` with a relative path, or add the folder to [`Spe.Remoting.AllowedFileRoots`](security/remoting-settings.md#allowed-file-roots). |
+| `Invoke-RemoteScriptAsync`, `Invoke-GenericMethod` and `New-RunspacedDelegate` were removed from the SPE remoting module. | Scripts that call them: the command isn't found. | Instead of `Invoke-RemoteScriptAsync`, use `Invoke-RemoteScript -AsJob` with `Wait-RemoteScriptSession`, as in [Advanced Script Sessions](#advanced-script-sessions). For the other two, copy the function from the SPE 8.x module into your script. |
+| The file services refuse full paths that aren't in an allowed folder, and paths that leave their `-RootPath`. 8.x served any full path and didn't check for `..`. | `Receive-RemoteItem -Path "C:\..."` and `Send-RemoteItem -Destination "C:\..."` without `-RootPath` fail with 403, as does a path such as `-RootPath Data -Path "..\..\x"`. | Use `-RootPath` with a path inside that root, or add the folder to [`Spe.Remoting.AllowedFileRoots`](security/remoting-settings.md#allowed-file-roots). |
 | The file services no longer have an `Index` root. | `-RootPath Index` fails with 403. The module still offers the value. | Use `-RootPath Data` with a path under the index folder, which is `indexes` in the data folder unless your configuration moved it. |
 | Shared secrets need more characters: at least 32 for HS256 (8.x accepted 30), 48 for HS384 and 64 for HS512. | Every request signed with a shorter secret fails with 401. The SPE log warns that the secret is too short. | Use a longer secret. A generated 64-character secret works with every algorithm. |
 
@@ -472,10 +473,11 @@ These changes can make an 8.x remoting script or server configuration fail after
 These don't break the 8.x module, but a caller or a log search may notice them.
 
 - **Tokens issued in the future are rejected.** SPE 8.x ignored the `iat` and `nbf` claims. SPE 9.0 rejects a token whose `iat` or `nbf` is more than 30 seconds in the future, which happens when the caller's clock runs ahead of the server's. See [Token validation for shared secrets](security/remoting-settings.md#token-validation-for-shared-secrets).
-- **A script that stops with an error returns 424.** SPE 8.x didn't catch a terminating error, and the request ended with a server error (500). `Invoke-RemoteScript` reports an error in both versions. See [HTTP 424](#http-424-failed-dependency).
+- **A terminating error now returns 424 instead of 500.** SPE 8.x didn't catch a terminating error, and the request ended with a server error. `Invoke-RemoteScript` reports an error in both versions. See [HTTP 424](#http-424-failed-dependency).
 - **Scripts are limited to 16 MB.** A larger script returns 413. See [Script size limit](security/remoting-settings.md#script-size-limit).
 - **Credentials in the URL are logged.** A username and password in the query string still work, but each request writes an `action=deprecatedAuth` warning. Set `Spe.Remoting.AllowQueryStringCredentials` to `false` to refuse them. The SPE 9.0 release notes list this setting under breaking changes because turning it off breaks those callers; the default keeps them working.
-- **Forwarded headers will stop being trusted in SPE 10.0.** SPE 9.0 still trusts `X-Forwarded-Proto` and `X-Forwarded-For` by default, as 8.x did. If your server is behind a proxy, set `Spe.Remoting.UseForwardedHeaders` to `true` in a patch now. See [Forwarded headers](security/remoting-settings.md#forwarded-headers).
+- **Persistent sessions belong to their creator.** A second caller that reuses a persistent session id gets 403 with `X-Spe-Restriction: session-not-owned`. SPE 8.x didn't check. See [HTTP 403 Forbidden](#http-403-forbidden).
+- **Forwarded headers are planned to stop being trusted by default in SPE 10.0.** SPE 9.0 still trusts `X-Forwarded-Proto` and `X-Forwarded-For` by default, as 8.x did. If your server is behind a proxy, set `Spe.Remoting.UseForwardedHeaders` to `true` in a patch now. See [Forwarded headers](security/remoting-settings.md#forwarded-headers).
 
 ## References
 
