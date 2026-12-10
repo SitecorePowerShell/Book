@@ -60,7 +60,7 @@ Limit what remote scripts can do:
 
 Give each remote consumer its own credential:
 
-- Shared Secret Clients and OAuth Clients
+- Shared Secret Clients, and OAuth Clients that sign in through an identity provider ([OAuth Bearer Authentication](oauth-bearer.md))
 - An Impersonated User whose item security applies
 - A Remoting Policy per client
 - Expiry, revocation and per-client throttling

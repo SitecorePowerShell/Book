@@ -67,6 +67,7 @@
   - [Delegated Access](security/delegated-access.md)
   - [Remoting Policies](security/remoting-policies.md)
   - [Remoting Clients](security/remoting-clients.md)
+  - [OAuth Bearer Authentication](security/oauth-bearer.md)
   - [Adopting Remoting Policies](security/remoting-policy-rollout.md)
   - [Minimal Deployment](security/minimal-deployment.md)
   - [IIS Security](security/iis-security.md)
