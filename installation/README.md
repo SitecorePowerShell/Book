@@ -96,6 +96,34 @@ The SPE module installs like any other for Sitecore. This approach is appropriat
 
 We've tried to make upgrading SPE as seamless as possible. The following should provide you with some basic information on what to expect when upgrading.
 
+### From 8.x
+
+SPE 9.0 requires Sitecore 10.0 or later and .NET Framework 4.8. Sitecore 8.x and 9.x are no longer supported: stay on SPE 8.0 there. Install the latest 9.0.x release from the [releases page](https://github.com/SitecorePowerShell/Console/releases) directly over 8.x.
+
+**Module items moved.** The items under `/sitecore/system/Modules/PowerShell` are grouped under `Settings` ([#1466](https://github.com/SitecorePowerShell/Console/issues/1466)):
+
+| SPE 8.x path | SPE 9.0 path |
+| :--- | :--- |
+| `PowerShell/Delegated Access` | `PowerShell/Settings/Access/Delegated Access` |
+| `PowerShell/Console Colors`, `Fonts`, `Snippets` | `PowerShell/Settings/Resources/Console Colors`, `Fonts`, `Snippets` |
+| `PowerShell/Settings/Console`, `Context`, `Default`, `ISE`, `RemoteAutomation` | `PowerShell/Settings/User Settings/Console`, `Context`, `Default`, `ISE`, `RemoteAutomation` |
+
+The items keep their IDs. After the upgrade, check in the Content Editor that they are at the new paths, and move any that are still at the old ones, with the items under them:
+
+* **Console, Context, Default, ISE and RemoteAutomation** must be under `Settings/User Settings`. SPE 9.0 reads application settings, including each user's saved ISE and Console settings, only from there. Settings left at the old path are ignored, and the applications use their defaults.
+* **Delegated Access, Console Colors, Fonts and Snippets** are found by ID, so SPE keeps working if they are still at the old path. Move them anyway, so that the tree matches the 9.0 layout that this book describes.
+
+Scripts that refer to these items by the old path need the new one. The Script Library stays where it was.
+
+**Changes that can break an 8.x site:**
+
+* **Sitecore 8 support and older .NET Framework targets are gone** ([#1410](https://github.com/SitecorePowerShell/Console/issues/1410)). SPE is built for .NET Framework 4.8 only.
+* **Remoting functions were removed and remoting is stricter** ([#1414](https://github.com/SitecorePowerShell/Console/issues/1414) and others). See [Upgrading from SPE 8](../remoting.md#upgrading-from-spe-8) for each change and its fix.
+* **Packaging follows `Sitecore.Packages.Disabled`** ([#1497](https://github.com/SitecorePowerShell/Console/issues/1497)). When the setting is `true`, SPE hides its packaging scripts in the Content Editor and Toolbox, and `Install-Package` stops with an error. The setting is `true` by default on Sitecore 10.5, where Sitecore's `App_Config/Include/zSitecore.InstallPackage.Enable.config` turns packaging back on for Sitecore and SPE. On XM Cloud, SPE sets it to `true` in `Spe.XMCloud.config`, which overrides that file: turning packaging back on there needs a patch that loads after SPE's configuration. `New-Package`, `Export-Package` and `Install-UpdatePackage` work either way.
+* **The Runner's results window is gone** ([#1499](https://github.com/SitecorePowerShell/Console/issues/1499)). The Runner shows a script's output in its own panel instead of the "View Script Results" window. Customizations of the Runner dialog need to be updated against the new layout. `Show-Result -Text` still opens its own window.
+
+The SPE 9.0 release notes also list query-string credentials ([#1454](https://github.com/SitecorePowerShell/Console/issues/1454)) as a breaking change. The new `Spe.Remoting.AllowQueryStringCredentials` setting defaults to accepting them, as 8.x did, so nothing changes until you turn it off. See [Credentials in the URL](../security/remoting-settings.md#credentials-in-the-url).
+
 ### From 6.x
 
 You should be able to install directly over the previous installation of 6.0+.
