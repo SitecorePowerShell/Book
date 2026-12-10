@@ -230,7 +230,7 @@ List settings take one child element per value, as in the examples above: `<issu
 </allowedAlgorithms>
 ```
 
-The OAuth provider's defaults are stricter than those of the shared secret provider in `Spe.config`, which ships with `requireIat` off and no lifetime limit.
+The OAuth provider's defaults are stricter than those of the shared secret provider in `Spe.config`, which ships with `requireIat` off and no lifetime limit (see [Token validation for shared secrets](remoting-settings.md#token-validation-for-shared-secrets)).
 
 ## Hardening
 

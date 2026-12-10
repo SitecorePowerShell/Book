@@ -92,7 +92,7 @@ Priority: **P1** = the Book currently states something wrong for 9.0.2. **P2** =
 - Hardening: replay cache, strict `at+jwt`, `azp` enforcement, and JWKS refetch rate limiting.
 - **Source material:** `docs/remoting-oauth-quickstart.md` and `docs/remoting-oauth-auth0.md`.
 
-### G4 (P2). New remoting settings and breaking changes
+### G4 (P2). New remoting settings and breaking changes (done in #70)
 
 Config snippets for each `Spe.config` setting below, with its default:
 
@@ -108,6 +108,7 @@ and under `<authenticationProvider>`: `requireIat` (shipped `false`), `maxTokenL
 
 - **Breaking changes to call out:** `Invoke-RemoteScriptAsync`, `Invoke-GenericMethod` and `New-RunspacedDelegate` were removed from the remoting module (#1414). Setting `AllowQueryStringCredentials` to `false` rejects `?user=&password=` (#1454). Handled errors now return `424` (#1492). The `UseForwardedHeaders` default is planned to flip to `false` in 10.0.
 - **Source material:** `docs/remoting-troubleshooting.md` and `docs/remoting-raw-http.md`.
+- **Corrected in #70** (checked against the `8.0` and `9.0.2` tags and on a 9.0.2 stack). `AllowQueryStringCredentials` defaults to `true`, so it isn't breaking unless turned off. #1492 is the title of a bug in a 9.0 development build: on 9.0.2 handled errors return 200, and so do `Write-Error` and non-terminating failures. Only a terminating error returns 424, where 8.0 let the exception escape (500). Three breaking changes the list missed: full file paths are refused unless they are in `AllowedFileRoots` (8.0 served any full path, #1443); the `index` file root was removed (#1322); the shared secret minimum went from 30 characters to 32, 48 or 64 by algorithm. Behaviour changes: `iat`/`nbf` more than 30 seconds in the future are rejected, and scripts are capped at 16 MB (413).
 
 ### G5 (P2). Remoting long-poll and streams
 
