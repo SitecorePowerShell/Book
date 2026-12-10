@@ -8,22 +8,22 @@
 
 ### Sitecore 10.0 and newer
 
-| SPE ↓ / Sitecore→ | **10.0** | **10.1** | **10.2** | **10.3** | **10.4** |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 9.0 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 8.0 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 7.0 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 6.4 | ✓ | ✓ | ✓ | ✓ | - |
-| 6.3 | ✓ | ✓ | ✓ | - | - |
-| 6.2 | ✓ | ✓ | - | - | - |
-| 6.1 | ✓ | ✓ | - | - | - |
-| 6.0 | ✓ | ✓ | - | - | - |
+| SPE ↓ / Sitecore→ | **10.0** | **10.1** | **10.2** | **10.3** | **10.4** | **10.5** |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 9.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 8.0 | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| 7.0 | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| 6.4 | ✓ | ✓ | ✓ | ✓ | – | – |
+| 6.3 | ✓ | ✓ | ✓ | – | – | – |
+| 6.2 | ✓ | ✓ | – | – | – | – |
+| 6.1 | ✓ | ✓ | – | – | – | – |
+| 6.0 | ✓ | ✓ | – | – | – | – |
 
 ### Sitecore 9.3 and older
 
 | SPE ↓ / Sitecore→ | **8.0** | **8.1** | **8.2** | **9.0** | **9.1** | **9.2** | **9.3** |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 9.0 | – | – | – | – | – | ✓ | ✓ |
+| 9.0 | – | – | – | – | – | – | – |
 | 8.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 7.0 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 6.4 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -57,3 +57,5 @@ When reviewing the different download packages you may see some names that are n
 * **N.X Minimal : Server-side remoting only** - This refers to the package with only files. Useful for remotely connecting to SPE.
 * **N.X Authorable Reports : Additional reports and tools** - This package is a sublemental installation to the full version with additional reports. With version 6.0 this package is no longer needed as the reports are included with the full release.
 * **N.X Remoting : SPE Remoting module for CI/CD** - This provides a Windows PowerShell module for connecting to SPE remotely. Use in combination with the full or minimal packages.
+* **Sitecore.PowerShell.Extensions-N.X-IAR** - The full release with its items stored as *Items as Resources* (IAR) files instead of in the database, for Sitecore 10.1 and newer. See [Installation Wizard](../installation/README.md#installation-wizard) for what IAR packages still need.
+* **.scwdp.zip** - The same package as a Web Deploy Package (WDP), for deployments with Web Deploy (`msdeploy`) instead of the Installation Wizard.

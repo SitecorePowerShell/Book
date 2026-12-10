@@ -194,11 +194,11 @@ Bring the page up to DialogBuilder v3.3.0:
   - Delegated Access, Policies and Remoting Clients moved under `Settings/Access`.
   - Console Colors, Fonts, Snippets and Remoting Options moved under `Settings/Resources`.
   - Per-app settings (Console, Context, Default, ISE, RemoteAutomation) moved from `Settings/*` to `Settings/User Settings/*`.
-  - The #1466 commit message mentions a "Migrate Module Tree" script, but it is not in the 9.0.2 tag. Confirm the upgrade path for existing items before documenting it.
+  - The #1466 commit message mentions a "Migrate Module Tree" script, but it is not in the 9.0.2 tag. Confirm the upgrade path for existing items before documenting it. #79 wrote the upgrade notes as a check-and-move step without testing the move; see G13.
 - **Delegated Access template (#1481):** the `Access Mapping` section was renamed `Runtime`, and `Enabled` moved into a new `Status` section. In `security/delegated-access.md`, step 1 (line 74) gives no location: add the path `Settings/Access/Delegated Access` and replace the 2022 template screenshot (line 78).
 - `security/README.md` "Sitecore XM Cloud" section is a placeholder ("Consult the latest SPE documentation").
 
-### G13 (P1). Compatibility matrix, release history and upgrade notes
+### G13 (P1). Compatibility matrix, release history and upgrade notes (done in #79)
 
 - **P1, compatibility matrix (`appendix/README.md`):** the "Sitecore 9.3 and older" table marks SPE 9.0 as supported on Sitecore 9.2 and 9.3, but 9.0 requires Sitecore 10.0 or later. Change that row to all "–". The 10.x table has no 10.5 column, although 9.0 was tested on 10.5. Add one.
 - `releases.md` has no 9.0, 9.0.1 or 9.0.2 entries.
@@ -209,6 +209,7 @@ Bring the page up to DialogBuilder v3.3.0:
   - the 9.0 `.scwdp.zip` files were replaced on 2026-11-06;
   - module items moved under `Settings/Access`, `Settings/Resources` and `Settings/User Settings` (#1466);
   - breaking changes from the release notes: the .NET 4.8 / Sitecore 8 drop (#1410), the removed remoting functions (#1414), query-string credentials (#1454), `Sitecore.Packages.Disabled` (#1497) and Runner output (#1499).
+- **Done in #79** (checked against the `8.0` and `9.0.2` tags and the GitHub release notes). The upgrade notes are in `installation/README.md` under "From 8.x". `releases.md` stays a page of links to GitHub releases. The 9.0.1 and 9.0.2 patch-release history (#1516, the outdated `Spe.IdentityServer.config` in 9.0.1, the 9.0 `.scwdp.zip` files that Web Deploy couldn't read and that were replaced about 40 minutes after publication) was left out on purpose: the page says to install the latest 9.0.x. The 10.5 column marks 8.0 and older "–" because no release states support. The #1466 "Migrate Module Tree" script isn't in the 9.0.2 tag, and nobody has tested whether an upgrade moves the items. The page tells upgraders to check and move them. It explains that application settings are read only from `Settings/User Settings` (new ID `F5FB604F`), while Delegated Access, Console Colors, Fonts and Snippets are found by ID. `#1454` is listed as not breaking, as in #70. The 9.0.2 tree has `Settings/Access/Remoting Clients`, not "API Keys".
 
 ### G14 (P3). Contributor guide and leftovers
 
