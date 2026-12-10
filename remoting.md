@@ -32,7 +32,7 @@ A remoting request authenticates in one of the following ways. Only the first tw
 | Method | Configured in | What limits the caller |
 | :--- | :--- | :--- |
 | **Shared Secret Client** (recommended) | A [Remoting Client](security/remoting-clients.md) item | The client's Remoting Policy, Impersonated User and throttle settings. |
-| **OAuth Client** | A [Remoting Client](security/remoting-clients.md#oauth-client) item and the OAuth bearer provider | The same as a Shared Secret Client. |
+| **OAuth Client** | A [Remoting Client](security/remoting-clients.md#oauth-client) item and the [OAuth bearer provider](security/oauth-bearer.md) | The same as a Shared Secret Client. |
 | **Config-level shared secret** | `<sharedSecret>` in `Spe.config` | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
 | **Username and password** | A Sitecore user | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
 | **An existing Sitecore session** | A signed-in user's session cookie, for example a Web API call from a browser | Nothing beyond the user's own Sitecore permissions. Scripts run unrestricted in Full Language. |
@@ -58,7 +58,13 @@ See [Remoting Clients](security/remoting-clients.md) to create one, and [Remotin
 
 #### OAuth Client
 
-An OAuth Client accepts a bearer token from an identity provider, passed with `New-ScriptSession -AccessToken`. See [OAuth Client](security/remoting-clients.md#oauth-client).
+An OAuth Client accepts an access token from an identity provider, such as Sitecore Identity Server or Auth0, instead of a shared secret. Get the token from the provider and pass it with `-AccessToken`:
+
+```powershell
+$session = New-ScriptSession -ConnectionUri "https://remotesitecore" -AccessToken $token
+```
+
+The module sends the token unchanged and doesn't refresh it: when it expires, get a new token and create a new session. To set up the provider and the client, see [OAuth Bearer Authentication](security/oauth-bearer.md).
 
 #### Config-level shared secret
 
@@ -72,10 +78,22 @@ $session = New-ScriptSession -Username admin -SharedSecret $env:SPE_SHARED_SECRE
 
 SPE 9.0 includes several JWT enhancements:
 
-- **HS512 support** — stronger signing algorithm alongside the existing HS256
+- **HS384 and HS512 support** — pass `-Algorithm HS384` or `-Algorithm HS512` to `New-ScriptSession` along with the shared secret. The default is `HS256`. The secret must be at least 32 characters for HS256, 48 for HS384 and 64 for HS512.
 - **`iat`/`nbf` claim validation** — tokens are validated for issued-at and not-before claims
+- **`iat` by default** — `New-Jwt` now adds an `iat` claim. Pass `-NoIssuedAt` to `New-Jwt` when a third-party receiver rejects tokens that carry `iat`. `New-ScriptSession` always sends it.
 - **Configurable token lifetime** — adjust token expiration to match your security requirements
 - **Proper HTTP status codes** — authentication failures now return HTTP 401 instead of 500, making it easier to distinguish auth problems from server errors
+
+#### Reading a token
+
+`ConvertFrom-JwtHeader` and `ConvertFrom-JwtPayload` decode a token so you can compare its algorithm, issuer, audience and client id with the server's settings. They don't check the signature or any claim. Use them to diagnose a 401, never to decide whether to trust a token.
+
+```powershell
+$token | ConvertFrom-JwtHeader                 # alg, kid, typ
+$token | ConvertFrom-JwtPayload                # iss, aud, exp, scope, client_id ...
+(ConvertFrom-JwtPayload -Token $token).aud     # one claim
+ConvertFrom-JwtPayload -Token $token -Raw      # the JSON text
+```
 
 ### Windows Authenticated Requests
 
@@ -363,7 +381,7 @@ The remoting service adds these headers to its responses:
 | `X-Spe-LanguageMode` | On every executed script: `FullLanguage` or `ConstrainedLanguage`. |
 | `X-Spe-Restriction` | On a 403 that SPE raised itself. `policy-blocked`: the script calls a command the [Remoting Policy](security/remoting-policies.md) doesn't allow. `session-not-owned`: the session id belongs to a different caller. |
 | `X-Spe-BlockedCommand`, `X-Spe-Policy` | With `policy-blocked`: the command that was blocked and the policy that blocked it. Only when `Spe.Remoting.DetailedErrors` is `true`. |
-| `X-Spe-AuthFailureReason` | On some 401 responses: why a token was rejected, for example `expired`, `disabled` or `invalid` for a Shared Secret Client. |
+| `X-Spe-AuthFailureReason` | On some 401 responses: why a token was rejected. For a Shared Secret Client: `expired`, `disabled` or `invalid`. For an OAuth token: `invalid` (no enabled OAuth Client matches) or `replay`. See [OAuth troubleshooting](security/oauth-bearer.md#troubleshooting). |
 | `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After` | When the Remoting Client is throttled. See [Throttling](security/remoting-clients.md#throttling). |
 
 `Spe.Remoting.DetailedErrors` is `false` by default so that a caller probing the endpoint can't learn the allowed commands from error responses. The blocked command and policy name are written to the SPE log unless the policy's **Audit Level** is `None`.
@@ -380,6 +398,7 @@ Common causes:
 - A Remoting Client that is disabled or past its **Expires** date
 - A Remoting Client whose **Impersonated User** is a disabled Sitecore account. The token is accepted, then the request fails with no `X-Spe-AuthFailureReason` and the log shows `action=authRequired`.
 - A token whose audience doesn't match the server URL, or that has expired
+- An OAuth token that the OAuth bearer provider rejects, or that matches no enabled OAuth Client (see [OAuth troubleshooting](security/oauth-bearer.md#troubleshooting))
 - A user who isn't in the remoting service's `<authorization>` list (see [Web Services](security/web-services.md))
 
 The response body says only that authentication failed unless detailed errors are turned on. Use the log.
