@@ -39,8 +39,12 @@ Review `App_Config\Include\Spe\Spe.config` (via patch file):
 - [ ] Authorization is configured with specific roles/users
 - [ ] Default roles have been reviewed and restricted
 - [ ] Only necessary users/roles have access
+- [ ] `Spe.Remoting.UseForwardedHeaders` is `false` unless the server is behind a proxy that sets `X-Forwarded-Proto` and `X-Forwarded-For`
+- [ ] `Spe.Remoting.AllowQueryStringCredentials` is `false` once no caller sends credentials in the URL
+- [ ] `Spe.Remoting.DetailedErrors` is `false`
+- [ ] `Spe.Remoting.AllowedFileRoots` lists only the folders remote callers need, or is empty
 
-**Documentation:** [Web Services Security](web-services.md)
+**Documentation:** [Web Services Security](web-services.md), [Remoting Server Settings](remoting-settings.md)
 
 ### 2. Session Elevation (UAC)
 
@@ -358,6 +362,7 @@ Review `App_Config\Include\Spe\Spe.config` (via patch file):
 - [Security Policies](security-policies.md) - Understanding the security model
 - [Session Elevation](session-elevation.md) - UAC configuration
 - [Web Services](web-services.md) - Web service security
+- [Remoting Server Settings](remoting-settings.md) - Remoting settings in `Spe.config`
 - [IIS Security](iis-security.md) - IIS-level protection
 - [File Upload Restrictions](file-upload-restrictions.md) - Upload security
 - [Delegated Access](delegated-access.md) - Controlled privilege escalation

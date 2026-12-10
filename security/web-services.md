@@ -150,7 +150,7 @@ A service's settings decide whether it answers at all (`enabled`) and which acco
 ```
 
 {% hint style="warning" %}
-**Load Balancer Note:** When using `requireSecureConnection` behind a load balancer that handles TLS termination, you may receive 403 errors. The backend server receives HTTP traffic and .NET doesn't recognize it as secure. Consider network-level security instead.
+**Load Balancer Note:** When a load balancer or proxy ends TLS, Sitecore receives plain HTTP. `requireSecureConnection` then accepts a request only if the proxy sends `X-Forwarded-Proto: https` and `Spe.Remoting.UseForwardedHeaders` is `true` (the default in SPE 9.0). Otherwise the service returns 403 as if it were disabled. On a server without a proxy, set `UseForwardedHeaders` to `false` so that callers can't send the header themselves. See [Forwarded headers](remoting-settings.md#forwarded-headers).
 {% endhint %}
 
 ### RESTful v2 Service (disabled by default)
@@ -201,7 +201,7 @@ A service's settings decide whether it answers at all (`enabled`) and which acco
 **Security Considerations:**
 - ⚠️ MEDIUM RISK - exposes file system
 - Restricted by file type and location configuration
-- Only works with allowed paths
+- Only works with allowed paths: a named root such as `Data` or `Log`, or a full path inside a folder listed in [`Spe.Remoting.AllowedFileRoots`](remoting-settings.md#allowed-file-roots) (empty by default)
 
 **Should you enable it?** Only if using SPE Remoting and need file downloads.
 
@@ -220,6 +220,7 @@ A service's settings decide whether it answers at all (`enabled`) and which acco
 - Restricted by file type and location configuration
 - Can be used to deploy malicious files if misconfigured
 - Must be carefully controlled
+- Writes only under a named root or a folder listed in [`Spe.Remoting.AllowedFileRoots`](remoting-settings.md#allowed-file-roots)
 
 **Should you enable it?** Only if absolutely necessary, with strict restrictions.
 
@@ -576,6 +577,7 @@ $session = New-ScriptSession -Username "domain\user" -Password "password" -Conne
 - [Remoting Policies](remoting-policies.md) - Limit the language mode and commands available to remote callers
 - [Remoting Clients](remoting-clients.md) - Per-consumer credentials with an Impersonated User, a policy and rate limiting
 - [File Upload Restrictions](file-upload-restrictions.md) - Configure allowed file types and paths
+- [Remoting Server Settings](remoting-settings.md) - Forwarded headers, allowed file roots, error detail and token validation
 - [IIS Security](iis-security.md) - Additional IIS-level hardening
 - [Remoting](../remoting.md) - Using SPE Remoting features
 - [Web API](../modules/integration-points/web-api.md) - Building RESTful APIs with SPE
