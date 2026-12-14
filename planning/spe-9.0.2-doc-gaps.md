@@ -218,7 +218,7 @@ Bring the page up to DialogBuilder v3.3.0:
 - 4 `TODO` placeholders (lines 316, 346, 352 and 362) remain in `security/logging-and-monitoring.md` (from before 9.0).
 - `community.md` Unicorn section: third-party module, no change needed.
 
-### G15 (P2). Remoting changes in 9.0.3 (apply when 9.0.3 is tagged)
+### G15 (P2). Remoting changes in 9.0.3 (apply when 9.0.3 is tagged) (#83)
 
 The #71 findings were fixed in Console on `release/9.0.3` (b47e09875, #1528 a2f76170d); the notes are in `wip/spe-issues/0-STATUS.md` and `4-spe-9.0.3-writeback.md`. The branch was rewritten on 2026-12-14, so older notes that cite 4217c0237 or 944fd93ee mean these commits. 9.0.3 isn't tagged yet, so #71 still describes 9.0.2. Once 9.0.3 is tagged, check the following against the tag and update these pages:
 
@@ -232,6 +232,7 @@ The #71 findings were fixed in Console on `release/9.0.3` (b47e09875, #1528 a2f7
 - `appendix/common/receive-file.md` (#1518, 7ef59a723): from 9.0 to 9.0.2 the simple upload dialog saves the file but `Receive-File` returns nothing (CM log: `Method "EndUploading" not found`). Fixed in 9.0.3. The advanced dialog's "undetermined" result is a separate behaviour.
 - `remoting.md` and `security/iis-security.md` (#1529, db85cb6a3): `-Credential` and `-UseDefaultCredentials` only answer an IIS challenge; SPE still needs `-Username` with `-Password`/`-SharedSecret`, or an access key or token. `-Username` with only `-Credential` fails with "Parameter set cannot be resolved" (also true in 9.0.2). `Test-RemoteConnection` with an `-AccessToken` session always reported no connectivity before 9.0.3.
 - Not for G15 (postponed to 9.1 in Console): #1520–#1525, #1527, #1530.
+- Separate from G15: the Windows Authentication examples in `security/iis-security.md` are already wrong on 9.0.2 and are tracked in #84.
 
 ## Already covered (no action)
 
