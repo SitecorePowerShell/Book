@@ -192,6 +192,7 @@ None. You can't pipe objects to this command.
 * **Unknown ids.** If the id doesn't match a job, for example after an application pool recycle, the command returns nothing and writes no error. Run it with `-Verbose` to see the `NotFound` status.
 * **Ctrl+C** stops the wait but not the job. Run the command again with the same id, and with `-Cursor` to skip messages you have already received.
 * **Errors that stop the script**, such as `throw`, don't reach `-OnError`. Read them from `LastErrors` on the server's script session: see [Advanced Script Sessions](../../remoting.md#advanced-script-sessions).
+* In SPE 9.0.2, a wait reply that isn't valid JSON counts as a finished job, with no warning, and the command goes on to collect the output.
 * Changes coming in SPE 9.0.3 are tracked in [#83](https://github.com/SitecorePowerShell/Book/issues/83).
 
 ## Examples

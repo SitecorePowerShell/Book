@@ -115,7 +115,7 @@ None.
 
 ## Notes
 
-* If the request fails, the command writes a warning, `Failed to clean up session <id> on <url>`, not an error.
+* If the request fails, the command writes a warning, `Failed to clean up session <id> on <url>`, not an error. That covers a request that can't reach the server. An error response such as 401, 403 or 500 writes no warning; run the command with `-Verbose` to see the response.
 * The session object stays usable after the command.
 * A background job started with `Invoke-RemoteScript -AsJob` has its own session on the server, which `Wait-RemoteScriptSession` removes when it collects the output. Stop-ScriptSession doesn't stop a running job.
 

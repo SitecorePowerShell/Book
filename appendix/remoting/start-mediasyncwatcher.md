@@ -70,7 +70,9 @@ None. You can't pipe objects to this command.
 
 ## Outputs
 
-None. The command writes `Watching '<folder>'` and `Watcher started.` to the host.
+* System.Management.Automation.PSEventJob
+
+  Four event jobs for each folder, one for each file event the command subscribes to (Created, Renamed, Deleted and Changed). The command also writes `Watching '<folder>'`, `Uploaded to '<url>/-/media/<path>'` and `Watcher started.` to the host.
 
 ## Notes
 

@@ -91,7 +91,8 @@ None.
 ## Notes
 
 * If a wait request fails with an HTTP error, the command stops with a warning, `Stopped polling job <id>. Long-poll returned HttpError_<status>.`
-* With a server older than SPE 9.0, the command checks each job with a script that calls the Sitecore API directly. That script needs Full Language, so it fails under a Remoting Policy that sets Constrained Language.
+* With a server older than SPE 9.0, the command checks each job with a script that calls the Sitecore API directly. That script needs Full Language, so it fails under a Remoting Policy that sets Constrained Language. In SPE 9.0.2 the command also falls back to that script when a wait request can't reach the server, even on SPE 9.0. Under Constrained Language it then stops early with the warning `Poll call returned no result`.
+* In SPE 9.0.2, a wait reply that isn't valid JSON counts as a finished job, with no warning. Changes coming in SPE 9.0.3 are tracked in [#83](https://github.com/SitecorePowerShell/Book/issues/83).
 
 ## Examples
 

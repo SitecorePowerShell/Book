@@ -19,7 +19,7 @@ For SPE, the token the module builds uses:
 | Claim | Value |
 | :--- | :--- |
 | `iss` | `SPE Remoting` |
-| `aud` | The scheme and host of the Sitecore instance, for example `https://remotesitecore` |
+| `aud` | The scheme and host of the Sitecore instance, plus the port if it isn't the default, for example `https://remotesitecore` or `https://remotesitecore:8443` |
 | `name` | The Sitecore user, for the config-level shared secret |
 | `kid` | The Access Key Id, for a Shared Secret Client |
 | `exp` | 30 seconds after the token is created |
@@ -66,7 +66,7 @@ The `iss` claim. SPE expects `SPE Remoting`.
 
 ### -Audience  &lt;String&gt;
 
-The `aud` claim. SPE expects the scheme and host of the instance, without a path.
+The `aud` claim. SPE expects the scheme and host of the instance, plus the port if it isn't the default for the scheme, without a path.
 
 | Aliases |  |
 | :--- | :--- |
@@ -162,7 +162,7 @@ The `nbf` claim, as Unix time in seconds. Left out when 0, the default.
 
 ### -IssuedAt  &lt;Int64&gt;
 
-The `iat` claim, as Unix time in seconds. When 0, the default, the current time is used. SPE 9.0 rejects a token whose `iat` or `nbf` is more than 30 seconds in the future.
+The `iat` claim, as Unix time in seconds. When 0, the default, the current time is used. SPE 9.0 rejects a token whose `iat` or `nbf` is more than `clockSkewSeconds` (30 by default) in the future.
 
 | Aliases |  |
 | :--- | :--- |

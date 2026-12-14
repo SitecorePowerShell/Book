@@ -29,7 +29,7 @@ The parameters you pass choose how every request made with the session authentic
 
 With a shared secret, the module signs a new token for every request. The token is valid for 30 seconds.
 
-`-ConnectionUri` accepts more than one URL. Each command then sends its request to every instance in turn, with the same credentials.
+`-ConnectionUri` accepts more than one URL. `Invoke-RemoteScript`, `Send-RemoteItem`, `Receive-RemoteItem`, `Test-RemoteConnection` and `Stop-ScriptSession` then send their request to every instance in turn, with the same credentials. Jobs don't work that way in SPE 9.0.2: `Invoke-RemoteScript -AsJob` returns one id per instance, `Wait-RemoteScriptSession` and `Wait-RemoteSitecoreJob` contact only the first URL, and `Wait-RemoteConnection` relies on both. Use a session with one URL for jobs and waits.
 
 ## Parameters
 
@@ -95,7 +95,7 @@ An access token from your identity provider, such as Sitecore Identity Server, A
 
 ### -ConnectionUri  &lt;Uri[]&gt;
 
-The URL of the Sitecore instance, for example `https://remotesitecore`. Give several URLs to run each command against several instances.
+The URL of the Sitecore instance, for example `https://remotesitecore`. Give several URLs to run a command against several instances; see the Detailed Description for which commands do.
 
 | Aliases |  |
 | :--- | :--- |
@@ -202,7 +202,7 @@ $session = New-ScriptSession -AccessToken $token -ConnectionUri "https://remotes
 
 ### EXAMPLE 4
 
-Create one session for two instances. Each command runs against both.
+Create one session for two instances. `Invoke-RemoteScript` runs the script on both. Don't use this session with `-AsJob` or the wait commands.
 
 ```powershell
 $session = New-ScriptSession -Username "sitecore\admin" -SharedSecret $env:SPE_SHARED_SECRET `

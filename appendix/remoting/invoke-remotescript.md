@@ -17,7 +17,7 @@ The Invoke-RemoteScript command sends a script block to the SPE remoting service
 Values from your local session reach the remote script in two ways:
 
 * **`$using:`** — write `$using:name` in the script block, and the command sends the value of the local `$name`.
-* **`-Arguments`** — pass a hashtable, and the remote script reads each entry from `$params`, for example `$params.date`.
+* **`-Arguments`** — pass a hashtable, and the remote script reads each entry from `$params`, for example `$params.date`. With `-AsJob`, each entry is a variable named after its key instead: `$date`, not `$params.date`.
 
 The values are serialized with CliXml, so they arrive as deserialized objects, not live .NET objects. Variables the script sets don't carry over to the next call.
 
@@ -65,7 +65,7 @@ The URL of the Sitecore instance, for a call without a session. Use it with `-Us
 
 ### -SessionId  &lt;String&gt;
 
-The id of the server-side session to run in, for a call without a session. When omitted, a new id is generated for the call.
+Accepted, but has no effect in SPE 9.0.2: a call without a session always runs in a new server-side session.
 
 | Aliases |  |
 | :--- | :--- |
@@ -125,7 +125,7 @@ Windows credentials that answer an authentication challenge from IIS. They don't
 
 ### -Arguments  &lt;Hashtable&gt;
 
-A hashtable of values for the remote script, which reads them from `$params`. `-ArgumentList` is an alias.
+A hashtable of values for the remote script, which reads them from `$params`, for example `$params.who`. With `-AsJob`, the script reads each entry as a variable named after its key, for example `$who`. `-ArgumentList` is an alias.
 
 | Aliases | ArgumentList |
 | :--- | :--- |
@@ -137,7 +137,7 @@ A hashtable of values for the remote script, which reads them from `$params`. `-
 
 ### -AsJob  &lt;SwitchParameter&gt;
 
-Runs the script as a background script session on the server (with `Start-ScriptSession`) and returns the job id as a string. Pass the id to `Wait-RemoteScriptSession`. Only with `-Session`.
+Runs the script as a background script session on the server (with `Start-ScriptSession`) and returns the job id as a string. Pass the id to `Wait-RemoteScriptSession`. Only with `-Session`. Entries from `-Arguments` reach the job as variables named after their keys, not through `$params`; `$using:` works the same either way.
 
 | Aliases |  |
 | :--- | :--- |
@@ -149,7 +149,7 @@ Runs the script as a background script session on the server (with `Start-Script
 
 ### -Raw  &lt;SwitchParameter&gt;
 
-Same as `-OutputFormat Raw`. Kept for scripts written before SPE 9.0.
+Same as `-OutputFormat Raw`, unless `-OutputFormat` is also given, which then wins. Kept for scripts written before SPE 9.0.
 
 | Aliases |  |
 | :--- | :--- |
