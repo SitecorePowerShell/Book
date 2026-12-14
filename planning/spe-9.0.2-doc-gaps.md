@@ -110,11 +110,12 @@ and under `<authenticationProvider>`: `requireIat` (shipped `false`), `maxTokenL
 - **Source material:** `docs/remoting-troubleshooting.md` and `docs/remoting-raw-http.md`.
 - **Corrected in #70** (checked against the `8.0` and `9.0.2` tags and on a 9.0.2 stack). `AllowQueryStringCredentials` defaults to `true`, so it isn't breaking unless turned off. #1492 is the title of a bug in a 9.0 development build: on 9.0.2 handled errors return 200, and so do `Write-Error` and non-terminating failures. Only a terminating error returns 424, where 8.0 let the exception escape (500). Three breaking changes the list missed: full file paths are refused unless they are in `AllowedFileRoots` (8.0 served any full path, #1443); the `index` file root was removed (#1322); the shared secret minimum went from 30 characters to 32, 48 or 64 by algorithm. Behaviour changes: `iat`/`nbf` more than 30 seconds in the future are rejected, and scripts are capped at 16 MB (413).
 
-### G5 (P2). Remoting long-poll and streams
+### G5 (P2). Remoting long-poll and streams (done in #71)
 
 - `Wait-RemoteScriptSession` long-poll with the `-OnVerbose`, `-OnInformation`, `-OnProgress`, `-OnWarning` and `-OnError` script blocks, for `-AsJob` scripts (#1474, #1486).
 - Session ownership enforcement, retries with jitter (#1487), and the richer audit log fields (`authKind`, `clientId`, correlation id) (#1492).
 - **Source material:** `docs/remoting-long-poll.md` and `docs/remoting-progress-streams.md`.
+- **Done in #71** (checked against the `9.0.2` tag and on a 9.0.2 stack). `remoting.md` "Advanced Script Sessions" has new sections: waiting for a job, live output from a job, and retrying failed requests. `security/logging-and-monitoring.md` has a new section on streamed messages. Session ownership and the `authKind`/`clientId`/`rid` audit fields were already covered (#70 and earlier cycles). #1492 is the wrong reference for them: it is the title of a bug in a 9.0 development build (see G4). Corrections to the SPE source docs: `action=progressStreamed` is logged only at the `Full` audit level, and `errorStreamed` at `Standard`. `Wait-RemoteScriptSession -MaxRetries` also retries 502, although SPE's `docs/remoting-long-poll.md` and the `Invoke-RemoteWait` help say 429/503. `Write-Debug -Debug` in a job raises a PromptForChoice error. The fallback to polling for pre-9.0 servers comes from the module source; it wasn't run. These findings are fixed in SPE 9.0.3; see G15.
 
 ### G6 (P2). No appendix pages for the remoting module cmdlets (gap from before 9.0)
 
@@ -216,6 +217,21 @@ Bring the page up to DialogBuilder v3.3.0:
 - `installation/contributor-guide.md` still describes Unicorn. SPE now uses Sitecore Content Serialization (#1411), a Docker stack on Sitecore 10.5, Taskfile build tasks and Playwright UI tests (#1463).
 - 4 `TODO` placeholders (lines 316, 346, 352 and 362) remain in `security/logging-and-monitoring.md` (from before 9.0).
 - `community.md` Unicorn section: third-party module, no change needed.
+
+### G15 (P2). Remoting changes in 9.0.3 (apply when 9.0.3 is tagged)
+
+The #71 findings were fixed in Console on `release/9.0.3` (b47e09875, #1528 a2f76170d); the notes are in `wip/spe-issues/0-STATUS.md` and `4-spe-9.0.3-writeback.md`. The branch was rewritten on 2026-12-14, so older notes that cite 4217c0237 or 944fd93ee mean these commits. 9.0.3 isn't tagged yet, so #71 still describes 9.0.2. Once 9.0.3 is tagged, check the following against the tag and update these pages:
+
+- `remoting.md` "Waiting for a job", **Unknown jobs** bullet: `Wait-RemoteScriptSession` now writes a non-terminating error (category `ObjectNotFound`, error id `JobNotFound`, the id as target) instead of returning nothing. `Wait-RemoteSitecoreJob` writes the same error for an unknown id and keeps waiting for the other ids. The fallback for servers older than 9.0 still treats a missing job as finished.
+- `remoting.md` "Live output from a job", audit sentence, and `security/logging-and-monitoring.md` "Streamed Messages": `progressStreamed` is still written for every batch at `Full`. At `Standard` it is now also written when the job's `dropRate`, `dropSize` or `truncated` totals grew since the last audited response. `errorStreamed` is unchanged.
+- `remoting.md` "Waiting for a job": a wait reply that isn't JSON (for example a proxy or WAF error page) or an HTTP error no longer counts as a finished job. `Wait-RemoteScriptSession` stops with a warning instead of receiving the running job. `Wait-RemoteSitecoreJob` stops with a warning that names the status (`MalformedResponse`, `HttpError_502`).
+- `Get-Help Wait-RemoteScriptSession` now documents every parameter. Without callbacks, the client resumes from the server cursor instead of sending back-to-back requests.
+- With `Spe.LogFormat` set to `json`, quoted `key="value"` audit fields keep the whole value. Check any JSON audit samples that have quoted values.
+- `remoting.md` "HTTP 424 Failed Dependency" (#1526, 590cbee94): with `-OutputFormat Json`, `Invoke-RemoteScript` reads SPE's JSON error body and returns the server's error as one error record (the exception message when detailed errors are on, otherwise `Script execution failed.` with the request id), plus any `output` in the body. With CliXml it still reports `Server response: <status text>`, now as one error instead of three. A 200 JSON response with a non-empty `errors` array throws under `-ErrorAction Stop`.
+- `remoting.md` "Retrying failed requests" (#1526): a connection failure that isn't retried, or runs out of retries, now writes one `Request failed: ...` error (category `ConnectionError`). In 9.0.2 it wrote no error of its own, so `$?` stayed `$true` and `-ErrorAction Stop` didn't throw.
+- `appendix/common/receive-file.md` (#1518, 7ef59a723): from 9.0 to 9.0.2 the simple upload dialog saves the file but `Receive-File` returns nothing (CM log: `Method "EndUploading" not found`). Fixed in 9.0.3. The advanced dialog's "undetermined" result is a separate behaviour.
+- `remoting.md` and `security/iis-security.md` (#1529, db85cb6a3): `-Credential` and `-UseDefaultCredentials` only answer an IIS challenge; SPE still needs `-Username` with `-Password`/`-SharedSecret`, or an access key or token. `-Username` with only `-Credential` fails with "Parameter set cannot be resolved" (also true in 9.0.2). `Test-RemoteConnection` with an `-AccessToken` session always reported no connectivity before 9.0.3.
+- Not for G15 (postponed to 9.1 in Console): #1520–#1525, #1527, #1530.
 
 ## Already covered (no action)
 
