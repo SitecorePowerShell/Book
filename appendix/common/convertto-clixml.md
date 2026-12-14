@@ -2,6 +2,10 @@
 
 Exports Microsoft .NET objects froms PowerShell to a CliXml string.
 
+{% hint style="info" %}
+This page is the cmdlet that runs inside Sitecore. The SPE Remoting module has a function of the same name for your own machine: see [ConvertTo-CliXml (Remoting)](../remoting/convertto-clixml.md).
+{% endhint %}
+
 ## Syntax
 
 ConvertTo-CliXml \[-InputObject\] &lt;PSObject&gt;

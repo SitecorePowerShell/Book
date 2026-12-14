@@ -2,6 +2,10 @@
 
 Imports a CliXml string with data that represents Microsoft .NET objects and creates the objects within PowerShell.
 
+{% hint style="info" %}
+This page is the cmdlet that runs inside Sitecore. The SPE Remoting module has a function of the same name for your own machine: see [ConvertFrom-CliXml (Remoting)](../remoting/convertfrom-clixml.md).
+{% endhint %}
+
 ## Syntax
 
 ConvertFrom-CliXml \[-InputObject\] &lt;String&gt;
