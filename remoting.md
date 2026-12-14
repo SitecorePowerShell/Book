@@ -15,6 +15,8 @@ The setup of the module only requires a few steps: 1. In the Sitecore instance i
   1. Enable the _remoting_ service through a configuration patch. See the [Security](security/) page for more details.
   2. Grant the _remoting_ service user account through a configuration patch and granting acess to the appropriate role. See the [Security](security/) page for more details.
 
+Every command in the module, with its parameters and examples, is listed in the [Remoting appendix](appendix/remoting/README.md).
+
 ![SPE Remoting Module](https://img.youtube.com/vi/fGvT8eDdWrg/0.jpg)
 
 [Click for a demo](https://www.youtube.com/watch?v=fGvT8eDdWrg)
