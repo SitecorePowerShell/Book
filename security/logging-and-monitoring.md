@@ -211,6 +211,20 @@ The `authKind` value on the `authenticated` line says how the caller signed in: 
 - Authorization denials
 - Scripts blocked by a Remoting Policy
 
+### Streamed Messages
+
+When a caller receives [live output from a remoting job](../remoting.md#live-output-from-a-job), SPE logs how many messages each wait response carried, never their text:
+
+```
+AUDIT (sitecore\admin) [Remoting] action=progressStreamed session=46826ea9-a29b-4729-ac6d-69f29a96da28 count=5 errors=1 dropRate=0 dropSize=0 truncated=0 ip=10.0.0.27 rid=ab2402cc
+AUDIT (sitecore\admin) [Remoting] action=errorStreamed session=46826ea9-a29b-4729-ac6d-69f29a96da28 count=1 ip=10.0.0.27 rid=ab2402cc
+```
+
+- `progressStreamed` is written for every response that carries messages, at the `Full` [audit level](remoting-policies.md#audit-level) only. `count` is the number of messages and `errors` the number of errors among them. `dropRate`, `dropSize` and `truncated` are totals for the job so far: messages dropped by the rate limit, dropped by the size limit, and cut short.
+- `errorStreamed` is written when the response contains errors, at the `Standard` and `Full` audit levels. `count` is the number of errors.
+
+To keep what a script reports, write it to the SPE log from the script itself with `Write-Log`.
+
 ### Errors and Exceptions
 
 Errors include exception details, stack traces, user context, and the operation being performed.

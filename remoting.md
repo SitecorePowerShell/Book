@@ -318,7 +318,7 @@ $jobId = Invoke-RemoteScript -Session $session -ScriptBlock {
                 [Sitecore.Globals]::LinkDatabase.Rebuild($_)
             }
 } -AsJob
-Wait-RemoteScriptSession -Session $session -Id $jobId -Delay 5 -Verbose
+Wait-RemoteScriptSession -Session $session -Id $jobId -Verbose
 Stop-ScriptSession -Session $session
 ```
 
@@ -341,7 +341,7 @@ Invoke-RemoteScript -Session $session -ScriptBlock {
 }
 ```
 
-**Example:** The following redirects messages from `Write-Verbose` to the remote session. The data returned will be both `System.String` and `Deserialized.System.Management.Automation.VerboseRecord` so be sure to filter it out when needed. More information about the redirection `4>&1` can be read [here](https://github.com/SitecorePowerShell/Book/tree/a1cbd06eba0aad8913e553f4aaa08de0412c635a/[https:/blogs.technet.microsoft.com/heyscriptingguy/2014/03/30/understanding-streams-redirection-and-write-host-in-powershell/]/README.md).
+**Example:** The following redirects messages from `Write-Verbose` to the remote session. The data returned will be both `System.String` and `Deserialized.System.Management.Automation.VerboseRecord` so be sure to filter it out when needed. More information about the redirection `4>&1` can be read in [about_Redirection](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_redirection). For a script started with `-AsJob`, you can receive these messages while it runs instead: see [Live output from a job](#live-output-from-a-job).
 
 ```powershell
 Invoke-RemoteScript -ScriptBlock {
@@ -365,6 +365,103 @@ Invoke-RemoteScript -ScriptBlock {
     Write-Verbose "Goodbye from the other side"
 } -Session $session
 ```
+
+### Waiting for a job
+
+`Wait-RemoteScriptSession` sends a request to the wait endpoint (`/-/script/wait/`), and the server holds it until the job finishes or `-WaitTimeoutSeconds` pass. The server answers as soon as the job finishes, so the command returns soon after the script ends. When the time runs out, the command sends the next request. It then returns the script's output.
+
+| Parameter | Default | What it does |
+| :--- | :--- | :--- |
+| `-WaitTimeoutSeconds` | `30` | How long the server holds one request, from 1 to 60 seconds. |
+| `-MaxRetries` | `2` | How many times to retry a request that gets 429, 502 or 503, from 0 to 10. |
+| `-Delay` | `1` | The seconds between checks on a server older than SPE 9.0, and the base of the pause after a connection error. |
+
+- **Older servers.** A server before SPE 9.0 has no wait endpoint and returns 404. The command then checks the job every `-Delay` seconds with `Invoke-RemoteScript`, as SPE 8.x did.
+- **Connection errors.** If a wait request fails to connect, the command tries again after a random pause of up to twice `-Delay` seconds.
+- **Unknown jobs.** If the id doesn't match a job, for example because the application pool recycled, the server answers `NotFound`, and the command returns no output and no error. Run it with `-Verbose` to see the status.
+- **Request limits.** Each wait request counts once toward a [Remoting Client's](security/remoting-clients.md#throttling) request limit, however long the server holds it.
+
+Sitecore jobs, such as a publish started by the script, aren't script sessions. Wait for those with `Wait-RemoteSitecoreJob`.
+
+### Live output from a job
+
+A script started with `-AsJob` returns its output only when it ends. To see what it is doing while it runs, give `Wait-RemoteScriptSession` a script block for each kind of message you want. The server sends the messages back with the wait requests, usually within a fraction of a second of the script writing them.
+
+```powershell
+$jobId = Invoke-RemoteScript -Session $session -ScriptBlock {
+    Write-Verbose "Rebuilding the link database" -Verbose
+    Write-Progress -Activity "Rebuild" -Status "master" -PercentComplete 50
+    "master", "web" | Get-Database | ForEach-Object {
+        [Sitecore.Globals]::LinkDatabase.Rebuild($_)
+    }
+    "Done"
+} -AsJob
+
+Wait-RemoteScriptSession -Session $session -Id $jobId `
+    -OnVerbose  { param($record) Write-Host "[verbose] $($record.Message)" } `
+    -OnProgress { param($record) Write-Host "[progress] $($record.Activity): $($record.StatusDescription) $($record.PercentComplete)%" }
+```
+
+| Written in the script with | Received by | Fields of the record |
+| :--- | :--- | :--- |
+| `Write-Verbose -Verbose` | `-OnVerbose` | `Message` |
+| `Write-Information -InformationAction Continue`, `Write-Host` | `-OnInformation` | `Message` |
+| `Write-Warning` | `-OnWarning` | `Message` |
+| `Write-Progress` | `-OnProgress` | `Activity`, `StatusDescription`, `PercentComplete`, `CurrentOperation`, `SecondsRemaining`, `ParentActivityId`, `RecordType` |
+| `Write-Error`, and errors that don't stop the script | `-OnError` | `Message`, `FullyQualifiedErrorId`, `CategoryInfo`, `PositionMessage`, `ScriptStackTrace` |
+
+Every record also has `Stream`, `TimeUtc` and `Sequence`. `Sequence` counts across all five kinds, so it gives the order in which the script wrote them.
+
+- **Output isn't streamed.** `Write-Output` and values the script returns arrive only when the script ends, as the result of `Wait-RemoteScriptSession`. To see a line while the script runs, write it with `Write-Information` or `Write-Verbose` as well.
+- **Terminating errors aren't streamed.** An error that stops the script, such as `throw`, doesn't reach `-OnError`. Read it from `LastErrors` on the script session, as in the example above.
+- **Debug messages aren't streamed.** `Write-Debug` with `-Debug` doesn't work in a job: PowerShell asks whether to continue, which a job can't answer, so the script writes an error instead.
+- **`Write-Host` loses its colors.** The record has the text only.
+
+The server keeps the messages for each job in a buffer, with these limits:
+
+| Limit | What happens |
+| :--- | :--- |
+| 4 KB per message | The message is cut to 4,096 characters, ending in `[...truncated]`. |
+| 1 MB per job | The oldest messages are dropped to make room. |
+| 100 messages per second | Messages above the rate are dropped. |
+
+Messages stay in the buffer after they are sent. On a long job, the size limit can push out messages you already received and count them as dropped. A saved cursor can only resume within the last 1 MB of messages.
+
+When messages are dropped, `Wait-RemoteScriptSession` warns with the count and the reason, for example `WARNING: Stream buffer for job <id> dropped 298 record(s) (298 over rate cap, 0 over size cap).` A script that writes in a tight loop should write less often.
+
+To pick up a wait where it stopped, for example after Ctrl+C, save the cursor with `-OnCursor` and pass it back with `-Cursor`. Messages already received aren't sent again:
+
+```powershell
+Wait-RemoteScriptSession -Session $session -Id $jobId `
+    -OnVerbose { param($record) Write-Host $record.Message } `
+    -OnCursor  { param($cursor) Set-Content -LiteralPath cursor.txt -Value $cursor }
+
+# Later, in the same or a new PowerShell window
+Wait-RemoteScriptSession -Session $session -Id $jobId `
+    -Cursor (Get-Content -LiteralPath cursor.txt) `
+    -OnVerbose { param($record) Write-Host $record.Message }
+```
+
+The server signs each cursor, so it works only for its own job. Cursors, jobs and their messages don't survive an application pool recycle: an old cursor then gets HTTP 400 `invalid_cursor`, and the command stops with a warning.
+
+{% hint style="warning" %}
+**Callers see everything the script writes.** A [Remoting Policy](security/remoting-policies.md#commands-that-are-always-allowed) always allows the `Write-*` commands, so streaming can't be turned off with **Allowed Commands**. Check what your scripts write to the verbose, information, warning and error streams before giving a caller access to them. A script could always return the same data as output, so this exposes nothing new to a caller who can run it. It only shows the data sooner.
+{% endhint %}
+
+Streamed messages are logged as counts, never their text. An `action=errorStreamed` line is written when a batch contains errors, from the `Standard` audit level, and an `action=progressStreamed` line for every batch at `Full`. See [Logging and Monitoring](security/logging-and-monitoring.md#streamed-messages).
+
+### Retrying failed requests
+
+`Invoke-RemoteScript` retries a failed request only when you pass `-MaxRetries` (default `0`). It then retries:
+
+- HTTP 429, 502 and 503, waiting as long as the `Retry-After` header says, up to 60 seconds for 429 and 10 seconds for 502 and 503;
+- connection errors that happen before the request is sent, such as a refused connection or a failed DNS lookup.
+
+Without a `Retry-After` header, it waits a random time that grows with each attempt, so that many clients don't retry at the same moment.
+
+{% hint style="warning" %}
+**A retried script can run twice.** A proxy can return 502 after Sitecore has already started the script. Use `-MaxRetries` only with scripts that are safe to run again: for example, check whether an item exists before creating it.
+{% endhint %}
 
 ## Response Headers
 
@@ -427,7 +524,7 @@ An error that doesn't stop the script, such as `Write-Error` or a command that c
 
 ### HTTP 429 Too Many Requests
 
-The Remoting Client's request limit was exceeded. The `Retry-After` header says how many seconds to wait. `Invoke-RemoteScript` retries only when you pass `-MaxRetries`. See [Throttling](security/remoting-clients.md#throttling).
+The Remoting Client's request limit was exceeded. The `Retry-After` header says how many seconds to wait. `Invoke-RemoteScript` retries only when you pass `-MaxRetries`: see [Retrying failed requests](#retrying-failed-requests). See also [Throttling](security/remoting-clients.md#throttling).
 
 ### FileSystem Provider Error
 
